@@ -46,6 +46,8 @@ Flags:
                        definitions of the applications
   --syntaxes syntaxes.xml
                        definitions of the syntaxes
+  --countries countries.xml
+                       what is checked in a country
   --certs certs        directory of certificates and crl/
   --releases releases  directory of the published releases, see pull
   --in, --out          directories of release files
@@ -68,7 +70,7 @@ type App struct {
 }
 
 type options struct {
-	checks, applications, syntaxes, certs, releases, in, out, commit, root, repo string
+	checks, applications, syntaxes, countries, certs, releases, in, out, commit, root, repo string
 
 	resign bool
 	files  []string
@@ -86,6 +88,7 @@ func (a *App) Run(ctx context.Context, args []string) error {
 	fs.StringVar(&o.checks, "checks", "checks", "")
 	fs.StringVar(&o.applications, "applications", "applications.xml", "")
 	fs.StringVar(&o.syntaxes, "syntaxes", "syntaxes.xml", "")
+	fs.StringVar(&o.countries, "countries", "countries.xml", "")
 	fs.StringVar(&o.certs, "certs", "certs", "")
 	fs.StringVar(&o.releases, "releases", "releases", "")
 	fs.StringVar(&o.in, "in", "", "")
@@ -147,6 +150,9 @@ func repository(o options) (in release.Input, err error) {
 	if in.Syntaxes, err = catalog.LoadSyntaxes(o.syntaxes); err != nil {
 		return in, err
 	}
+	if in.Countries, err = catalog.LoadCountries(o.countries); err != nil {
+		return in, err
+	}
 	in.Checks, err = catalog.Load(o.checks)
 	return in, err
 }
@@ -164,7 +170,7 @@ func (a *App) load(o options) (release.Input, error) {
 	for _, p := range in.Published {
 		old = append(old, p.Release)
 	}
-	return in, rules.Validate(in.Applications, in.Syntaxes, in.Checks, old)
+	return in, rules.Validate(in.Applications, in.Syntaxes, in.Countries, in.Checks, old)
 }
 
 // published reads and verifies the releases that pull has written. Without
@@ -219,8 +225,8 @@ func (a *App) validate(_ context.Context, o options, _ string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(a.Out, "%d applications, %d syntaxes and %d checks are valid, compared with %d published releases\n",
-		len(in.Applications), len(in.Syntaxes), len(in.Checks), len(in.Published))
+	fmt.Fprintf(a.Out, "%d applications, %d syntaxes, %d countries and %d checks are valid, compared with %d published releases\n",
+		len(in.Applications), len(in.Syntaxes), len(in.Countries), len(in.Checks), len(in.Published))
 	return nil
 }
 
@@ -229,7 +235,7 @@ func (a *App) fetchCheck(ctx context.Context, o options, _ string) error {
 	if err != nil {
 		return err
 	}
-	if err := rules.Validate(in.Applications, in.Syntaxes, in.Checks, nil); err != nil {
+	if err := rules.Validate(in.Applications, in.Syntaxes, in.Countries, in.Checks, nil); err != nil {
 		return err
 	}
 	return a.Fetch.Check(ctx, in.Syntaxes, in.Checks, a.Out)

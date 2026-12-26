@@ -5,7 +5,7 @@
            xmlns="urn:riep-tech:invoice-checker:updates:1"
            xmlns:u="urn:riep-tech:invoice-checker:updates:1"
            targetNamespace="urn:riep-tech:invoice-checker:updates:1"
-           elementFormDefault="qualified" version="3">
+           elementFormDefault="qualified" version="4">
 
   <xs:include schemaLocation="check.xsd"/>
 

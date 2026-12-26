@@ -43,6 +43,7 @@ func TestReleaseRoundTrip(t *testing.T) {
 	must(t, os.CopyFS(path("checks"), os.DirFS("../../checks")))
 	copyFile(t, "../../syntaxes.xml", path("syntaxes.xml"))
 	copyFile(t, "../../applications.xml", path("applications.xml"))
+	copyFile(t, "../../countries.xml", path("countries.xml"))
 
 	var warnings bytes.Buffer
 	env := map[string]string{"SIGNING_KEY": string(key), "SIGNING_CERT_CHAIN": string(chain)}
@@ -50,7 +51,7 @@ func TestReleaseRoundTrip(t *testing.T) {
 		var out bytes.Buffer
 		app := &App{Now: func() time.Time { return now }, Getenv: func(k string) string { return env[k] }, Out: &out, Err: &warnings}
 		err := app.Run(context.Background(), append(args,
-			"--checks", path("checks"), "--applications", path("applications.xml"), "--syntaxes", path("syntaxes.xml"), "--certs", path("certs"), "--releases", path("releases")))
+			"--checks", path("checks"), "--applications", path("applications.xml"), "--syntaxes", path("syntaxes.xml"), "--countries", path("countries.xml"), "--certs", path("certs"), "--releases", path("releases")))
 		return out.String(), err
 	}
 	expect := func(want string, args ...string) {
@@ -133,7 +134,7 @@ func TestCertsHoldNoKeys(t *testing.T) {
 	dir := t.TempDir()
 	must(t, os.WriteFile(filepath.Join(dir, "signer.pem"), []byte("-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n"), 0o600))
 	app := &App{Now: time.Now, Getenv: os.Getenv, Out: io.Discard, Err: io.Discard}
-	if err := app.Run(context.Background(), []string{"validate", "--checks", "../../checks", "--applications", "../../applications.xml", "--syntaxes", "../../syntaxes.xml", "--certs", dir}); err == nil {
+	if err := app.Run(context.Background(), []string{"validate", "--checks", "../../checks", "--applications", "../../applications.xml", "--syntaxes", "../../syntaxes.xml", "--countries", "../../countries.xml", "--certs", dir}); err == nil {
 		t.Error("a private key in certs/ was accepted")
 	}
 }

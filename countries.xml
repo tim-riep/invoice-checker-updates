@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- What is checked in a country: usages, each a list of checks. The usage ALWAYS
+     applies to every document of the country. -->
+<countries xmlns="urn:riep-tech:invoice-checker:updates:1">
+  <country code="DE" application="invoice">
+    <usage id="ALWAYS">
+      <check ref="en16931"/>
+    </usage>
+  </country>
+</countries>

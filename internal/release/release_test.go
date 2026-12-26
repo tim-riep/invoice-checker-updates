@@ -2,6 +2,7 @@ package release
 
 import (
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -309,32 +310,80 @@ func TestBytesAreDeterministic(t *testing.T) {
 	}
 }
 
-// A new format makes a new major. The old one stays readable for its clients.
-func TestNewFormat(t *testing.T) {
-	r := &repo{t: t}
-	syntax := model.Syntax{ID: "cii", Namespace: "urn:cii", Root: "Invoice", Name: "CII"}
-	r.publish(
-		Planned{Release: model.Release{SchemaVersion: 1, Major: 1, Issued: "2026-01-10T12:00:00Z", Commit: commit,
-			Checks: []model.Check{check("a", "1")}}},
-		Planned{Release: model.Release{SchemaVersion: 2, Major: 2, Issued: "2026-01-20T12:00:00Z", Commit: commit,
-			Syntaxes: []model.Syntax{syntax}, Checks: []model.Check{check("a", "1")}}})
-	now := check("a", "1")
-	now.MinEngine, now.Application = "1.2", "invoice"
-	in := Input{Applications: []model.Application{{ID: "invoice"}},
-		Syntaxes: []model.Syntax{{ID: "cii", Application: "invoice", Namespace: "urn:cii", Root: "Invoice", Name: "CII"}},
-		Checks:   []model.Check{now}, Published: r.published, Now: at("2026-02-01"), Commit: commit}
+// An older major names in its countries only checks that it has.
+func TestCountriesOfOlderMajors(t *testing.T) {
+	country := func(usages ...model.Usage) []model.Country {
+		return []model.Country{{Code: "DE", Application: "invoice", Usages: usages}}
+	}
+	usage := func(id string, checks ...string) model.Usage {
+		u := model.Usage{ID: id}
+		for _, c := range checks {
+			u.Checks = append(u.Checks, model.CheckRef{Ref: c})
+		}
+		return u
+	}
+	a, b := check("a", "1"), check("b", "1")
+	in := Input{Checks: []model.Check{a}, Countries: country(usage("ALWAYS", "a")), Now: at("2026-01-10"), Commit: commit}
 	plan, err := Plan(in)
 	if err != nil {
 		t.Fatal(err)
 	}
-	expect(t, plan, "3.0[a] 2.1[a]until 2026-04-01 1.1[a]until 2026-03-20")
+	r := &repo{t: t}
+	r.publish(plan...)
+	in.Checks, in.Countries, in.Published, in.Now = []model.Check{a, b}, country(usage("ALWAYS", "a", "b"), usage("x", "b")), r.published, at("2026-02-01")
+	if plan, err = Plan(in); err != nil {
+		t.Fatal(err)
+	}
+	expect(t, plan, "2.0[a b] 1.1[a]until 2026-04-01")
+	for i, want := range [][]model.Country{in.Countries, country(usage("ALWAYS", "a"))} {
+		if !reflect.DeepEqual(plan[i].Countries, want) {
+			t.Errorf("%s: got %+v, want %+v", plan[i].Tag(), plan[i].Countries, want)
+		}
+	}
+
+	// A new usage of known checks is the next number.
+	r.publish(plan...)
+	in.Published, in.Now, in.Countries = r.published, at("2026-02-02"), append(in.Countries, model.Country{Code: "AT", Application: "invoice", Usages: []model.Usage{usage("ALWAYS", "b")}})
+	if plan, err = Plan(in); err != nil {
+		t.Fatal(err)
+	}
+	expect(t, plan, "2.1[a b] 1.2[a]until 2026-04-01")
+}
+
+// A new format makes a new major. The old one stays readable for its clients.
+func TestNewFormat(t *testing.T) {
+	r := &repo{t: t}
+	syntax := model.Syntax{ID: "cii", Namespace: "urn:cii", Root: "Invoice", Name: "CII"}
+	applied, old := syntax, check("a", "1")
+	applied.Application, old.Application = "invoice", "invoice"
+	full := applied
+	full.DocumentIdentifier = &model.DocumentIdentifier{Path: "x:ID", Namespaces: []model.PrefixBinding{{Prefix: "x", URI: "urn:x"}}}
+	r.publish(
+		Planned{Release: model.Release{SchemaVersion: 1, Major: 1, Issued: "2026-01-10T12:00:00Z", Commit: commit,
+			Checks: []model.Check{check("a", "1")}}},
+		Planned{Release: model.Release{SchemaVersion: 2, Major: 2, Issued: "2026-01-20T12:00:00Z", Commit: commit,
+			Syntaxes: []model.Syntax{syntax}, Checks: []model.Check{check("a", "1")}}},
+		Planned{Release: model.Release{SchemaVersion: 3, Major: 3, Issued: "2026-01-25T12:00:00Z", Commit: commit,
+			Applications: []model.Application{{ID: "invoice"}}, Syntaxes: []model.Syntax{applied}, Checks: []model.Check{old}}})
+	now := check("a", "1")
+	now.MinEngine, now.Application = "1.2", "invoice"
+	in := Input{Applications: []model.Application{{ID: "invoice"}},
+		Syntaxes:  []model.Syntax{full},
+		Countries: []model.Country{{Code: "DE", Application: "invoice", Usages: []model.Usage{{ID: "ALWAYS", Checks: []model.CheckRef{{Ref: "a"}}}}}},
+		Checks:    []model.Check{now}, Published: r.published, Now: at("2026-02-01"), Commit: commit}
+	plan, err := Plan(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expect(t, plan, "4.0[a] 3.1[a]until 2026-04-01 2.1[a]until 2026-03-25 1.1[a]until 2026-03-20")
 	for i, want := range []struct {
 		format, applications, syntaxes int
 		application, minEngine         string
-	}{{3, 1, 1, "invoice", "1.2"}, {2, 0, 1, "", "1.0"}, {1, 0, 0, "", "1.0"}} {
+		identifier                     bool
+	}{{4, 1, 1, "invoice", "1.2", true}, {3, 1, 1, "invoice", "1.0", false}, {2, 0, 1, "", "1.0", false}, {1, 0, 0, "", "1.0", false}} {
 		p := plan[i]
 		if p.SchemaVersion != want.format || len(p.Applications) != want.applications || len(p.Syntaxes) != want.syntaxes ||
-			p.Checks[0].Application != want.application || len(p.Syntaxes) > 0 && p.Syntaxes[0].Application != want.application || p.Checks[0].MinEngine != want.minEngine {
+			(len(p.Countries) == 1) != want.identifier || p.Checks[0].Application != want.application || len(p.Syntaxes) > 0 && (p.Syntaxes[0].Application != want.application || (p.Syntaxes[0].DocumentIdentifier != nil) != want.identifier) || p.Checks[0].MinEngine != want.minEngine {
 			t.Errorf("%s: schemaVersion %d, %d syntaxes, minEngine %s", p.Tag(), p.SchemaVersion, len(p.Syntaxes), p.Checks[0].MinEngine)
 		}
 	}
@@ -350,7 +399,7 @@ func TestNewFormat(t *testing.T) {
 	if plan, err = Plan(in); err != nil {
 		t.Fatal(err)
 	}
-	expect(t, plan, "3.1[a] 2.2[a]until 2026-04-01")
+	expect(t, plan, "4.1[a] 3.2[a]until 2026-04-01 2.2[a]until 2026-03-25")
 
 	r.published[0].SchemaVersion = model.SchemaVersion + 1
 	in.Published = r.published

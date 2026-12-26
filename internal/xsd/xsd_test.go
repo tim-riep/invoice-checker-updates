@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/tim-riep/invoice-checker-updates/internal/model"
 	"github.com/tim-riep/invoice-checker-updates/internal/testkit"
 )
 
@@ -57,7 +58,7 @@ func TestCheck(t *testing.T) {
 
 func TestRelease(t *testing.T) {
 	r := testkit.Release(1, 0, testkit.Now)
-	r.Checks[0].Internal = true
+	r.Checks[0].Internal, r.Countries = true, nil
 	r.SupportedUntil = "2026-08-15"
 	if err := Release(r.Bytes()); err != nil {
 		t.Fatal(err)
@@ -68,20 +69,63 @@ func TestRelease(t *testing.T) {
 	}
 }
 
+func TestReleaseCountries(t *testing.T) {
+	r := testkit.Release(1, 0, testkit.Now)
+	doc := string(r.Bytes())
+	for name, change := range map[string][2]string{
+		"code":                  {`code="DE"`, `code="de"`},
+		"undefined application": {`<country code="DE" application="invoice"`, `<country code="DE" application="x"`},
+		"no application":        {`<country code="DE" application="invoice"`, `<country code="DE"`},
+		"undefined check":       {`<check ref="a"/>`, `<check ref="b"/>`},
+		"internal check":        {`<check id="a"`, `<check internal="true" id="a"`},
+		"check twice":           {`<check ref="a"/>`, `<check ref="a"/><check ref="a"/>`},
+		"no check":              {`<check ref="a"/>`, ``},
+		"country twice":         {`<country `, `<country code="DE" application="invoice"/><country `},
+		"usage twice":           {`<usage id="x">`, `<usage id="ALWAYS">`},
+		"usage without name":    {`<name>X</name>`, ``},
+		"ALWAYS with name":      {`<usage id="ALWAYS">`, `<usage id="ALWAYS"><name>X</name>`},
+		"usage in capitals":     {`<usage id="x">`, `<usage id="X">`},
+	} {
+		if !strings.Contains(doc, change[0]) {
+			t.Fatalf("%s: nothing to change", name)
+		}
+		if Release([]byte(strings.Replace(doc, change[0], change[1], 1))) == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	for name, usages := range map[string][]model.Usage{"no usage": nil, "no ALWAYS": r.Countries[0].Usages[1:]} {
+		r.Countries[0].Usages = usages
+		if err := Release(r.Bytes()); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	r.Countries = nil
+	if err := Release(r.Bytes()); err != nil {
+		t.Errorf("no country: %v", err)
+	}
+}
+
 func TestReleaseSyntaxes(t *testing.T) {
 	r := testkit.Release(1, 0, testkit.Now)
 	doc := string(r.Bytes())
 	for name, change := range map[string][2]string{
 		"undefined":                       {`syntax="cii"`, `syntax="ubl-invoice"`},
 		"one undefined":                   {`syntax="cii"`, `syntax="cii ubl-invoice"`},
-		"format 1":                        {`schemaVersion="3"`, `schemaVersion="1"`},
-		"format 2":                        {`schemaVersion="3"`, `schemaVersion="2"`},
+		"format 1":                        {`schemaVersion="4"`, `schemaVersion="1"`},
+		"format 2":                        {`schemaVersion="4"`, `schemaVersion="2"`},
 		"application of syntax undefined": {`<syntax id="cii" application="invoice"`, `<syntax id="cii" application="x"`},
 		"application of check undefined":  {`<check id="a" application="invoice"`, `<check id="a" application="x"`},
 		"syntax without application":      {`<syntax id="cii" application="invoice"`, `<syntax id="cii"`},
 		"check without application":       {`<check id="a" application="invoice"`, `<check id="a"`},
 		"application twice":               {`<syntax `, `<application id="invoice"><name>a</name><description>b</description></application><syntax `},
 		"syntax of another application":   {`<syntax id="cii" application="invoice"`, `<application id="x"><name>a</name><description>b</description></application><syntax id="cii" application="x"`},
+		"format 3":                        {`schemaVersion="4"`, `schemaVersion="3"`},
+		"identifier of the document":      {`<documentIdentifier path="x:Context/x:ID">`, `<documentIdentifier>`},
+		"path from the root":              {`path="x:Context/x:ID"`, `path="/x:Context/x:ID"`},
+		"path without prefix":             {`path="x:Context/x:ID"`, `path="x:Context/ID"`},
+		"path with a condition":           {`path="x:Context/x:ID"`, `path="x:Context[1]/x:ID"`},
+		"prefix not bound":                {`path="x:Context/x:ID"`, `path="x:Context/y:ID"`},
+		"prefix bound twice":              {`<namespace prefix="x"`, `<namespace prefix="x" uri="urn:y"/><namespace prefix="x"`},
 		"no root element":                 {` root="Invoice"`, ``},
 		"two entries":                     {`<file path="common/b.xsd"`, `<file entry="true" path="common/b.xsd"`},
 		"no entry":                        {` entry="true"`, ``},
@@ -96,6 +140,18 @@ func TestReleaseSyntaxes(t *testing.T) {
 		}
 	}
 
+	r.Syntaxes[0].DocumentIdentifier = nil
+	if Release(r.Bytes()) == nil {
+		t.Error("format 4 was accepted without the identifier of the documents")
+	}
+	r.SchemaVersion = 3
+	if Release(r.Bytes()) == nil {
+		t.Error("format 3 was accepted with a country")
+	}
+	r.Countries = nil
+	if err := Release(r.Bytes()); err != nil {
+		t.Error(err)
+	}
 	// Files in format 2 have no applications, in format 1 no syntaxes either.
 	r.SchemaVersion, r.Applications = 2, nil
 	r.Syntaxes[0].Application, r.Checks[0].Application = "", ""

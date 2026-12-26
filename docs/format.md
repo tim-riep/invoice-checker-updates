@@ -1,10 +1,11 @@
 # Format
 
 `schema/check.xsd` describes `checks/<id>/check.xml`, `schema/applications.xsd`
-`applications.xml`, `schema/syntaxes.xsd` `syntaxes.xml`, and
-`schema/release.xsd` the release file `invoice-checker-updates.xml`. All use the
-namespace `urn:riep-tech:invoice-checker:updates:1` and XML Schema 1.1. This
-page says what the schemas cannot.
+`applications.xml`, `schema/syntaxes.xsd` `syntaxes.xml`, `schema/countries.xsd`
+`countries.xml`, and `schema/release.xsd` the release file
+`invoice-checker-updates.xml`. All use the namespace
+`urn:riep-tech:invoice-checker:updates:1` and XML Schema 1.1. This page says
+what the schemas cannot.
 
 ## Application
 
@@ -29,6 +30,13 @@ stand for. They follow the applications in the release file.
 - `id` is the short code, such as `ubl-invoice`. It never changes.
 - `namespace` and `root` are the root element of the documents. A client
   recognises the syntax of a document by them; no two syntaxes have the same.
+- `documentIdentifier` says where a document has its identifier, the value that
+  is compared with the identifiers of the checks. `path` names the elements from
+  below the root to it, separated by `/`, and is a valid XPath from the root
+  element. Each `namespace` binds a prefix of the path. The prefixes a document
+  uses, and the namespace declarations of the release file, do not matter.
+- The schemas do not make sure that a document has exactly one such element: it
+  is optional in all syntaxes so far, and in `cii` it may also be repeated.
 - Each `version` has the official `schema`: all its files with link and hash,
   one of them with `entry="true"`. The paths are relative to each other, so that
   the references between the files work once they are stored that way.
@@ -36,6 +44,23 @@ stand for. They follow the applications in the release file.
 
 No check names a version of a syntax so far: an artifact applies to the syntax
 as such. The namespaces do not tell the versions apart either.
+
+## Country
+
+`countries.xml` defines what is checked in a country. In the release file the
+countries stand between the syntaxes and the checks.
+
+- `code` is the country in ISO 3166-1 alpha-2, such as `DE`. A country is
+  defined once for each `application`.
+- A `usage` is a list of checks for one purpose, with an `id` and a `name`.
+- The usage `ALWAYS` lists the checks that apply to every document of the
+  country, whatever its identifier. It has no name, and a country can go
+  without.
+- `check` names a check of the same application in `ref`, without a version. The
+  version follows from the date, as for any other check.
+
+How a client finds the country of a document is not defined yet, so countries
+are not part of [Choose checks](#choose-checks) either.
 
 ## Check
 
@@ -77,8 +102,8 @@ as such. The namespaces do not tell the versions apart either.
 
 ## Release
 
-The release file holds the applications, the syntaxes and all checks of its
-major in full, and in the root element, all of it signed:
+The release file holds the applications, the syntaxes, the countries and all
+checks of its major in full, and in the root element, all of it signed:
 
 | Attribute | Meaning |
 |---|---|
@@ -95,6 +120,7 @@ major in full, and in the root element, all of it signed:
 | 1 | no definitions; the syntaxes are `ubl-invoice`, `ubl-creditnote` and `cii` |
 | 2 | defines the syntaxes |
 | 3 | defines the applications |
+| 4 | says where a document has its identifier, and defines the countries |
 
 Before 3, every syntax and check belongs to the application `invoice`.
 

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Format of countries.xml, which defines what is checked in a country. -->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns="urn:riep-tech:invoice-checker:updates:1"
+           xmlns:u="urn:riep-tech:invoice-checker:updates:1"
+           targetNamespace="urn:riep-tech:invoice-checker:updates:1"
+           elementFormDefault="qualified" version="4">
+
+  <xs:include schemaLocation="check.xsd"/>
+
+  <xs:element name="countries">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="country" type="CountryType" maxOccurs="unbounded"/>
+      </xs:sequence>
+    </xs:complexType>
+    <xs:unique name="CountryCode">
+      <xs:selector xpath="u:country"/>
+      <xs:field xpath="@code"/>
+      <xs:field xpath="@application"/>
+    </xs:unique>
+  </xs:element>
+</xs:schema>

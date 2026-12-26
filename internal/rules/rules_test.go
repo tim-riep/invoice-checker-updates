@@ -52,9 +52,15 @@ func TestSyntaxes(t *testing.T) {
 			s[0].Versions[0].Schema[0].SHA256 = strings.Repeat("b", 64)
 			return s
 		}, "only URLs"},
-		"root":      {func(s []model.Syntax) []model.Syntax { s[0].Root = "x"; return s }, "root element must not change"},
-		"twice":     {func(s []model.Syntax) []model.Syntax { return append(s, s[0]) }, "defined twice"},
-		"same root": {func(s []model.Syntax) []model.Syntax { s[1].Namespace = s[0].Namespace; return s }, "same root element as cii"},
+		"root": {func(s []model.Syntax) []model.Syntax { s[0].Root = "x"; return s }, "root element must not change"},
+		"prefix": {func(s []model.Syntax) []model.Syntax {
+			s[0].DocumentIdentifier = &model.DocumentIdentifier{Path: "y:Context/y:ID", Namespaces: []model.PrefixBinding{{Prefix: "y", URI: "urn:x"}}}
+			return s
+		}, ""},
+		"identifier path":      {func(s []model.Syntax) []model.Syntax { s[0].DocumentIdentifier.Path = "x:ID"; return s }, "place of its identifier must not change"},
+		"identifier namespace": {func(s []model.Syntax) []model.Syntax { s[0].DocumentIdentifier.Namespaces[0].URI = "urn:y"; return s }, "place of its identifier must not change"},
+		"twice":                {func(s []model.Syntax) []model.Syntax { return append(s, s[0]) }, "defined twice"},
+		"same root":            {func(s []model.Syntax) []model.Syntax { s[1].Namespace = s[0].Namespace; return s }, "same root element as cii"},
 		"version twice": {func(s []model.Syntax) []model.Syntax {
 			s[0].Versions = append(s[0].Versions, s[0].Versions[0])
 			return s
@@ -66,7 +72,7 @@ func TestSyntaxes(t *testing.T) {
 			return s
 		}, "full commit"},
 	} {
-		err := Validate(applications(), tt.change(syntaxes()), two(), published)
+		err := Validate(applications(), tt.change(syntaxes()), nil, two(), published)
 		if (err == nil) != (tt.want == "") || err != nil && !strings.Contains(err.Error(), tt.want) {
 			t.Errorf("%s: got %v, want %q", name, err, tt.want)
 		}
@@ -83,7 +89,7 @@ func TestApplications(t *testing.T) {
 	before.SchemaVersion, before.Applications = 2, nil
 	before.Checks[0].Application, before.Checks[1].Application = "", ""
 	for i := range before.Syntaxes {
-		before.Syntaxes[i].Application = ""
+		before.Syntaxes[i].Application, before.Syntaxes[i].DocumentIdentifier = "", nil
 	}
 	for name, tt := range map[string]struct {
 		change    func(r *model.Release)
@@ -105,7 +111,29 @@ func TestApplications(t *testing.T) {
 	} {
 		r := in()
 		tt.change(&r)
-		err := Validate(r.Applications, r.Syntaxes, r.Checks, tt.published)
+		err := Validate(r.Applications, r.Syntaxes, r.Countries, r.Checks, tt.published)
+		if (err == nil) != (tt.want == "") || err != nil && !strings.Contains(err.Error(), tt.want) {
+			t.Errorf("%s: got %v, want %q", name, err, tt.want)
+		}
+	}
+}
+
+func TestCountries(t *testing.T) {
+	country := func(application, check string) []model.Country {
+		return []model.Country{{Code: "DE", Application: application, Usages: []model.Usage{{ID: "ALWAYS", Checks: []model.CheckRef{{Ref: check}}}}}}
+	}
+	defined := append(applications(), model.Application{ID: "other", Name: "Other", Description: "Other"})
+	for name, tt := range map[string]struct {
+		countries []model.Country
+		want      string // empty if it is allowed
+	}{
+		"check":                 {country("invoice", "a"), ""},
+		"no usage":              {[]model.Country{{Code: "DE", Application: "invoice"}}, ""},
+		"undefined check":       {country("invoice", "x"), "country DE, usage ALWAYS: check x does not exist"},
+		"undefined application": {country("x", "a"), `country DE: application "x" is not defined`},
+		"foreign check":         {country("other", "a"), "check a belongs to application invoice, not other"},
+	} {
+		err := Validate(defined, syntaxes(), tt.countries, two(), nil)
 		if (err == nil) != (tt.want == "") || err != nil && !strings.Contains(err.Error(), tt.want) {
 			t.Errorf("%s: got %v, want %q", name, err, tt.want)
 		}
@@ -113,7 +141,7 @@ func TestApplications(t *testing.T) {
 }
 
 func TestValidate(t *testing.T) {
-	if err := Validate(applications(), syntaxes(), two(), nil); err != nil {
+	if err := Validate(applications(), syntaxes(), nil, two(), nil); err != nil {
 		t.Fatal(err)
 	}
 	for name, tt := range map[string]struct {
@@ -141,7 +169,7 @@ func TestValidate(t *testing.T) {
 	} {
 		c := two()
 		tt.change(&c[0], &c[1])
-		if err := Validate(applications(), syntaxes(), c, nil); err == nil || !strings.Contains(err.Error(), tt.want) {
+		if err := Validate(applications(), syntaxes(), nil, c, nil); err == nil || !strings.Contains(err.Error(), tt.want) {
 			t.Errorf("%s: got %v, want %q", name, err, tt.want)
 		}
 	}
@@ -176,11 +204,11 @@ func TestPublishedVersionsAreFrozen(t *testing.T) {
 	} {
 		c := two()
 		tt.change(&c[1], &c[1].Versions[0])
-		if err := Validate(applications(), syntaxes(), c, published); (err == nil) != tt.ok {
+		if err := Validate(applications(), syntaxes(), nil, c, published); (err == nil) != tt.ok {
 			t.Errorf("%s: got %v", name, err)
 		}
 	}
-	if err := Validate(applications(), syntaxes(), two()[:1], published); err != nil {
+	if err := Validate(applications(), syntaxes(), nil, two()[:1], published); err != nil {
 		t.Errorf("a whole check may go: %v", err)
 	}
 }

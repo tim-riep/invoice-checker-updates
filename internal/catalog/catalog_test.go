@@ -22,7 +22,11 @@ func TestRepository(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := rules.Validate(applications, syntaxes, checks, nil); err != nil {
+	countries, err := LoadCountries("../../countries.xml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := rules.Validate(applications, syntaxes, countries, checks, nil); err != nil {
 		t.Error(err)
 	}
 }
