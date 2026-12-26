@@ -26,8 +26,9 @@ type Published struct {
 
 // Input is everything a plan depends on.
 type Input struct {
-	Syntaxes []model.Syntax
-	Checks   []model.Check
+	Applications []model.Application
+	Syntaxes     []model.Syntax
+	Checks       []model.Check
 	// Published holds at least the latest release of every major, and its .0
 	// where there is a later one.
 	Published []Published
@@ -56,6 +57,7 @@ func Plan(in Input) ([]Planned, error) {
 	now := in.Now.UTC().Truncate(time.Second)
 	base := model.Release{
 		SchemaVersion: model.SchemaVersion,
+		Applications:  in.Applications,
 		Syntaxes:      in.Syntaxes,
 		Issued:        now.Format(model.TimeLayout),
 		Commit:        in.Commit,
@@ -222,6 +224,16 @@ func inFormatOf(last, r model.Release) model.Release {
 	if r.SchemaVersion < model.SchemaVersionSyntaxes {
 		r.Syntaxes = nil
 	}
+	if r.SchemaVersion < model.SchemaVersionApplications {
+		r.Applications = nil
+		r.Syntaxes = slices.Clone(r.Syntaxes)
+		for i := range r.Syntaxes {
+			r.Syntaxes[i].Application = ""
+		}
+		for i := range r.Checks {
+			r.Checks[i].Application = ""
+		}
+	}
 	for i := range r.Checks {
 		if old := last.Check(r.Checks[i].ID); old != nil {
 			r.Checks[i].MinEngine = old.MinEngine
@@ -305,8 +317,8 @@ func changes(old, now model.Release) (reasons []string) {
 	if old.SupportedUntil != now.SupportedUntil {
 		reasons = append(reasons, "supported until "+now.SupportedUntil)
 	}
-	if !sameSyntaxes(old, now) {
-		reasons = append(reasons, "syntaxes changed")
+	if !sameDefinitions(old, now) {
+		reasons = append(reasons, "applications or syntaxes changed")
 	}
 	for _, c := range now.Checks {
 		before := old.Check(c.ID)
@@ -340,8 +352,9 @@ func changes(old, now model.Release) (reasons []string) {
 	return reasons
 }
 
-func sameSyntaxes(a, b model.Release) bool {
-	return model.SameContent(model.Release{Syntaxes: a.Syntaxes}, model.Release{Syntaxes: b.Syntaxes})
+func sameDefinitions(a, b model.Release) bool {
+	return model.SameContent(model.Release{Applications: a.Applications, Syntaxes: a.Syntaxes},
+		model.Release{Applications: b.Applications, Syntaxes: b.Syntaxes})
 }
 
 func sameCheck(a, b model.Check) bool {

@@ -62,6 +62,14 @@ func (r Release) Bytes() []byte {
 	w.open("updates", "xmlns", Namespace, "schemaVersion", strconv.Itoa(r.SchemaVersion),
 		"major", strconv.Itoa(r.Major), "number", strconv.Itoa(r.Number),
 		"issued", r.Issued, "commit", r.Commit, "supportedUntil", r.SupportedUntil)
+	applications := slices.Clone(r.Applications)
+	slices.SortFunc(applications, func(a, b Application) int { return cmp.Compare(a.ID, b.ID) })
+	for _, a := range applications {
+		w.open("application", "id", a.ID)
+		w.text("name", collapse(a.Name))
+		w.text("description", collapse(a.Description))
+		w.close("application")
+	}
 	syntaxes := slices.Clone(r.Syntaxes)
 	slices.SortFunc(syntaxes, func(a, b Syntax) int { return cmp.Compare(a.ID, b.ID) })
 	for _, s := range syntaxes {
@@ -124,7 +132,7 @@ func (w *writer) text(name, value string, attrs ...string) {
 }
 
 func (w *writer) syntax(s Syntax) {
-	w.open("syntax", "id", s.ID, "namespace", s.Namespace, "root", s.Root)
+	w.open("syntax", "id", s.ID, "application", s.Application, "namespace", s.Namespace, "root", s.Root)
 	w.text("name", collapse(s.Name))
 	versions := slices.Clone(s.Versions)
 	slices.SortFunc(versions, func(a, b SyntaxVersion) int { return cmp.Compare(a.ID, b.ID) })
@@ -146,7 +154,7 @@ func (w *writer) syntax(s Syntax) {
 }
 
 func (w *writer) check(c Check) {
-	w.open("check", "id", c.ID, "minEngine", c.MinEngine, "internal", flag(c.Internal))
+	w.open("check", "id", c.ID, "application", c.Application, "minEngine", c.MinEngine, "internal", flag(c.Internal))
 	w.text("name", c.Name)
 	w.text("description", c.Description)
 	w.identifiers(c.Identifiers)

@@ -14,10 +14,12 @@ const (
 	// Namespace is the namespace of check and release documents.
 	Namespace = "urn:riep-tech:invoice-checker:updates:1"
 	// SchemaVersion is the version of the format this code writes.
-	SchemaVersion = 2
+	SchemaVersion = 3
 	// SchemaVersionSyntaxes is the first format that defines the syntaxes.
 	// Majors that began before it keep their format.
 	SchemaVersionSyntaxes = 2
+	// SchemaVersionApplications is the first format with applications.
+	SchemaVersionApplications = 3
 	// AssetName is the name of the one asset of a release.
 	AssetName = "invoice-checker-updates.xml"
 
@@ -31,14 +33,22 @@ const (
 	Withdrawn = "withdrawn"
 )
 
+// Application is a kind of document that is checked, such as invoices.
+type Application struct {
+	ID          string `xml:"id,attr"`
+	Name        string `xml:"name"`
+	Description string `xml:"description"`
+}
+
 // Syntax says what the id of a syntax stands for: the root element of its
 // documents, and its versions.
 type Syntax struct {
-	ID        string          `xml:"id,attr"`
-	Namespace string          `xml:"namespace,attr"`
-	Root      string          `xml:"root,attr"`
-	Name      string          `xml:"name"`
-	Versions  []SyntaxVersion `xml:"version"`
+	ID          string          `xml:"id,attr"`
+	Application string          `xml:"application,attr"` // since format 3
+	Namespace   string          `xml:"namespace,attr"`
+	Root        string          `xml:"root,attr"`
+	Name        string          `xml:"name"`
+	Versions    []SyntaxVersion `xml:"version"`
 }
 
 // SyntaxVersion is a version of a syntax with the files of its official schema.
@@ -70,6 +80,7 @@ func (s Syntax) Version(id string) *SyntaxVersion {
 // Check is one kind of check with all its versions.
 type Check struct {
 	ID          string       `xml:"id,attr"`
+	Application string       `xml:"application,attr"` // since format 3
 	MinEngine   string       `xml:"minEngine,attr"`
 	Internal    bool         `xml:"internal,attr"` // only in releases
 	Name        string       `xml:"name"`
@@ -150,14 +161,15 @@ type License struct {
 
 // Release is the content of a release file, without its signature.
 type Release struct {
-	SchemaVersion  int      `xml:"schemaVersion,attr"`
-	Major          int      `xml:"major,attr"`
-	Number         int      `xml:"number,attr"`
-	Issued         string   `xml:"issued,attr"`
-	Commit         string   `xml:"commit,attr"`
-	SupportedUntil string   `xml:"supportedUntil,attr"`
-	Syntaxes       []Syntax `xml:"syntax"`
-	Checks         []Check  `xml:"check"`
+	SchemaVersion  int           `xml:"schemaVersion,attr"`
+	Major          int           `xml:"major,attr"`
+	Number         int           `xml:"number,attr"`
+	Issued         string        `xml:"issued,attr"`
+	Commit         string        `xml:"commit,attr"`
+	SupportedUntil string        `xml:"supportedUntil,attr"`
+	Applications   []Application `xml:"application"`
+	Syntaxes       []Syntax      `xml:"syntax"`
+	Checks         []Check       `xml:"check"`
 }
 
 // Tag is the tag of the release, such as v6.0.
@@ -190,6 +202,16 @@ func Find(checks []Check, id string) *Check {
 	return nil
 }
 
+// FindApplication returns the application with an id, or nil.
+func FindApplication(applications []Application, id string) *Application {
+	for i := range applications {
+		if applications[i].ID == id {
+			return &applications[i]
+		}
+	}
+	return nil
+}
+
 // FindSyntax returns the syntax with an id, or nil.
 func FindSyntax(syntaxes []Syntax, id string) *Syntax {
 	for i := range syntaxes {
@@ -208,6 +230,16 @@ func (c Check) Version(id string) *Version {
 		}
 	}
 	return nil
+}
+
+// ParseApplications reads an applications.xml that is valid against the schema.
+func ParseApplications(doc []byte) ([]Application, error) {
+	var a struct {
+		XMLName      xml.Name      `xml:"urn:riep-tech:invoice-checker:updates:1 applications"`
+		Applications []Application `xml:"application"`
+	}
+	err := decode(doc, &a)
+	return a.Applications, err
 }
 
 // ParseSyntaxes reads a syntaxes.xml that is valid against the schema.

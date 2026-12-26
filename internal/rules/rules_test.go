@@ -18,16 +18,18 @@ func two() []model.Check {
 				Files:   []model.File{{Path: "x/a.xslt", SHA256: sha, Entry: true}}}},
 			License: model.License{SPDX: "MIT", URL: "https://github.com/o/r/releases/download/v1/LICENSE"}}
 	}
-	a := model.Check{ID: "a", Identifiers: []model.Identifier{{Type: "CORE", Value: "urn:a"}}, Versions: []model.Version{version("1")}}
-	b := model.Check{ID: "b", Identifiers: []model.Identifier{{Type: "CIUS", Value: "urn:b"}}, Versions: []model.Version{version("1")}}
+	a := model.Check{ID: "a", Application: "invoice", Identifiers: []model.Identifier{{Type: "CORE", Value: "urn:a"}}, Versions: []model.Version{version("1")}}
+	b := model.Check{ID: "b", Application: "invoice", Identifiers: []model.Identifier{{Type: "CIUS", Value: "urn:b"}}, Versions: []model.Version{version("1")}}
 	b.Versions[0].Requires = []model.Requires{{Check: "a", Version: "1"}}
 	return []model.Check{a, b}
 }
 
+func applications() []model.Application { return []model.Application{testkit.Application()} }
+
 func syntaxes() []model.Syntax { return []model.Syntax{testkit.Syntax("cii"), testkit.Syntax("ubl")} }
 
 func TestSyntaxes(t *testing.T) {
-	published := []model.Release{{Major: 1, Syntaxes: syntaxes()}}
+	published := []model.Release{{SchemaVersion: model.SchemaVersion, Major: 1, Applications: applications(), Syntaxes: syntaxes()}}
 	for name, tt := range map[string]struct {
 		change func(s []model.Syntax) []model.Syntax
 		want   string // empty if it is allowed
@@ -64,7 +66,46 @@ func TestSyntaxes(t *testing.T) {
 			return s
 		}, "full commit"},
 	} {
-		err := Validate(tt.change(syntaxes()), two(), published)
+		err := Validate(applications(), tt.change(syntaxes()), two(), published)
+		if (err == nil) != (tt.want == "") || err != nil && !strings.Contains(err.Error(), tt.want) {
+			t.Errorf("%s: got %v, want %q", name, err, tt.want)
+		}
+	}
+}
+
+func TestApplications(t *testing.T) {
+	other := model.Application{ID: "other", Name: "Other", Description: "Other"}
+	in := func() model.Release {
+		return model.Release{SchemaVersion: model.SchemaVersion, Major: 1, Applications: append(applications(), other), Syntaxes: syntaxes(), Checks: two()}
+	}
+	published := []model.Release{in()}
+	before := in()
+	before.SchemaVersion, before.Applications = 2, nil
+	before.Checks[0].Application, before.Checks[1].Application = "", ""
+	for i := range before.Syntaxes {
+		before.Syntaxes[i].Application = ""
+	}
+	for name, tt := range map[string]struct {
+		change    func(r *model.Release)
+		published []model.Release
+		want      string // empty if it is allowed
+	}{
+		"same":              {func(*model.Release) {}, published, ""},
+		"after format 2":    {func(*model.Release) {}, []model.Release{before}, ""},
+		"name":              {func(r *model.Release) { r.Applications[0].Name = "x" }, published, ""},
+		"twice":             {func(r *model.Release) { r.Applications[1].ID = "invoice" }, nil, "defined twice"},
+		"deleted":           {func(r *model.Release) { r.Applications = r.Applications[:1] }, published, "application other: published in v1.0, must not be deleted"},
+		"undefined, syntax": {func(r *model.Release) { r.Syntaxes[1].Application = "x" }, nil, `syntax ubl: application "x" is not defined`},
+		"undefined, check":  {func(r *model.Release) { r.Checks[1].Application = "x" }, nil, `b: application "x" is not defined`},
+		"none":              {func(r *model.Release) { r.Checks[1].Application = "" }, nil, "is not defined"},
+		"foreign syntax":    {func(r *model.Release) { r.Syntaxes[0].Application = "other" }, nil, "syntax cii belongs to application other"},
+		"foreign check":     {func(r *model.Release) { r.Checks[0].Application = "other" }, nil, "requires a of application other"},
+		"moved syntax":      {func(r *model.Release) { r.Syntaxes[1].Application = "other" }, published, "syntax ubl: published in v1.0, its application must not change"},
+		"moved check":       {func(r *model.Release) { r.Checks[1].Application = "other" }, published, "b: published in v1.0, its application must not change"},
+	} {
+		r := in()
+		tt.change(&r)
+		err := Validate(r.Applications, r.Syntaxes, r.Checks, tt.published)
 		if (err == nil) != (tt.want == "") || err != nil && !strings.Contains(err.Error(), tt.want) {
 			t.Errorf("%s: got %v, want %q", name, err, tt.want)
 		}
@@ -72,7 +113,7 @@ func TestSyntaxes(t *testing.T) {
 }
 
 func TestValidate(t *testing.T) {
-	if err := Validate(syntaxes(), two(), nil); err != nil {
+	if err := Validate(applications(), syntaxes(), two(), nil); err != nil {
 		t.Fatal(err)
 	}
 	for name, tt := range map[string]struct {
@@ -100,7 +141,7 @@ func TestValidate(t *testing.T) {
 	} {
 		c := two()
 		tt.change(&c[0], &c[1])
-		if err := Validate(syntaxes(), c, nil); err == nil || !strings.Contains(err.Error(), tt.want) {
+		if err := Validate(applications(), syntaxes(), c, nil); err == nil || !strings.Contains(err.Error(), tt.want) {
 			t.Errorf("%s: got %v, want %q", name, err, tt.want)
 		}
 	}
@@ -135,11 +176,11 @@ func TestPublishedVersionsAreFrozen(t *testing.T) {
 	} {
 		c := two()
 		tt.change(&c[1], &c[1].Versions[0])
-		if err := Validate(syntaxes(), c, published); (err == nil) != tt.ok {
+		if err := Validate(applications(), syntaxes(), c, published); (err == nil) != tt.ok {
 			t.Errorf("%s: got %v", name, err)
 		}
 	}
-	if err := Validate(syntaxes(), two()[:1], published); err != nil {
+	if err := Validate(applications(), syntaxes(), two()[:1], published); err != nil {
 		t.Errorf("a whole check may go: %v", err)
 	}
 }

@@ -14,11 +14,15 @@ func TestRepository(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	applications, err := LoadApplications("../../applications.xml")
+	if err != nil {
+		t.Fatal(err)
+	}
 	syntaxes, err := LoadSyntaxes("../../syntaxes.xml")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := rules.Validate(syntaxes, checks, nil); err != nil {
+	if err := rules.Validate(applications, syntaxes, checks, nil); err != nil {
 		t.Error(err)
 	}
 }

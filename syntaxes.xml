@@ -3,7 +3,7 @@
      element of the invoice, and the versions of the syntax with their official
      schemas. -->
 <syntaxes xmlns="urn:riep-tech:invoice-checker:updates:1">
-  <syntax id="cii" namespace="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100" root="CrossIndustryInvoice">
+  <syntax id="cii" application="invoice" namespace="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100" root="CrossIndustryInvoice">
     <name>UN/CEFACT Cross Industry Invoice</name>
     <!-- The SCRDM subset of UN/CEFACT with uncoupled code lists. unece.org
          refuses programs, so the links lead to the copy of CEN/TC 434, whose
@@ -28,7 +28,7 @@
       <license url="https://raw.githubusercontent.com/ConnectingEurope/eInvoicing-EN16931/6e35e0ab8b09eb183f7d84b282e24ef95f9f5715/cii/schema/D16B%20SCRDM%20%28Subset%29/uncoupled%20clm/CII/uncefact/data/standard/CrossIndustryInvoice_100pD16B.xsd"/>
     </version>
   </syntax>
-  <syntax id="ubl-creditnote" namespace="urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2" root="CreditNote">
+  <syntax id="ubl-creditnote" application="invoice" namespace="urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2" root="CreditNote">
     <name>UBL Credit Note</name>
     <!-- The normative schemas of the OASIS Standard of 4 November 2013; the
          licence is in the section "Notices" of the standard. -->
@@ -80,7 +80,7 @@
       <license url="https://docs.oasis-open.org/ubl/os-UBL-2.1/UBL-2.1.html"/>
     </version>
   </syntax>
-  <syntax id="ubl-invoice" namespace="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2" root="Invoice">
+  <syntax id="ubl-invoice" application="invoice" namespace="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2" root="Invoice">
     <name>UBL Invoice</name>
     <!-- The normative schemas of the OASIS Standard of 4 November 2013; the
          licence is in the section "Notices" of the standard. -->

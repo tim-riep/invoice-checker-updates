@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- What kinds of documents are checked. Every syntax and every check belongs to
+     one of them. -->
+<applications xmlns="urn:riep-tech:invoice-checker:updates:1">
+  <application id="invoice">
+    <name>Electronic invoices</name>
+    <description>Invoices and credit notes with the semantic model of EN 16931</description>
+  </application>
+</applications>

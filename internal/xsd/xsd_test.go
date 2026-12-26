@@ -7,7 +7,7 @@ import (
 	"github.com/tim-riep/invoice-checker-updates/internal/testkit"
 )
 
-const good = `<check xmlns="urn:riep-tech:invoice-checker:updates:1" id="a" minEngine="1.0">
+const good = `<check xmlns="urn:riep-tech:invoice-checker:updates:1" id="a" application="invoice" minEngine="1.0">
   <name>A</name>
   <description>B</description>
   <identifier type="CORE">urn:a</identifier>
@@ -32,6 +32,7 @@ func TestCheck(t *testing.T) {
 		"withdrawn without reason": {`status="active"`, `status="withdrawn"`},
 		"reason while active":      {`status="active">`, `status="active"><reason>x</reason>`},
 		"internal in the source":   {`id="a"`, `id="a" internal="true"`},
+		"no application":           {` application="invoice"`, ``},
 		"id":                       {`id="a"`, `id="A/b"`},
 		"namespace":                {`updates:1`, `updates:2`},
 		"date":                     {`validFrom="2026-01-01"`, `validFrom="2026-02-30"`},
@@ -71,14 +72,21 @@ func TestReleaseSyntaxes(t *testing.T) {
 	r := testkit.Release(1, 0, testkit.Now)
 	doc := string(r.Bytes())
 	for name, change := range map[string][2]string{
-		"undefined":        {`syntax="cii"`, `syntax="ubl-invoice"`},
-		"one undefined":    {`syntax="cii"`, `syntax="cii ubl-invoice"`},
-		"old format":       {`schemaVersion="2"`, `schemaVersion="1"`},
-		"no root element":  {` root="Invoice"`, ``},
-		"two entries":      {`<file path="common/b.xsd"`, `<file entry="true" path="common/b.xsd"`},
-		"no entry":         {` entry="true"`, ``},
-		"no schema":        {`<schema>`, `<noschema>`},
-		"hash in capitals": {`sha256="a`, `sha256="A`},
+		"undefined":                       {`syntax="cii"`, `syntax="ubl-invoice"`},
+		"one undefined":                   {`syntax="cii"`, `syntax="cii ubl-invoice"`},
+		"format 1":                        {`schemaVersion="3"`, `schemaVersion="1"`},
+		"format 2":                        {`schemaVersion="3"`, `schemaVersion="2"`},
+		"application of syntax undefined": {`<syntax id="cii" application="invoice"`, `<syntax id="cii" application="x"`},
+		"application of check undefined":  {`<check id="a" application="invoice"`, `<check id="a" application="x"`},
+		"syntax without application":      {`<syntax id="cii" application="invoice"`, `<syntax id="cii"`},
+		"check without application":       {`<check id="a" application="invoice"`, `<check id="a"`},
+		"application twice":               {`<syntax `, `<application id="invoice"><name>a</name><description>b</description></application><syntax `},
+		"syntax of another application":   {`<syntax id="cii" application="invoice"`, `<application id="x"><name>a</name><description>b</description></application><syntax id="cii" application="x"`},
+		"no root element":                 {` root="Invoice"`, ``},
+		"two entries":                     {`<file path="common/b.xsd"`, `<file entry="true" path="common/b.xsd"`},
+		"no entry":                        {` entry="true"`, ``},
+		"no schema":                       {`<schema>`, `<noschema>`},
+		"hash in capitals":                {`sha256="a`, `sha256="A`},
 	} {
 		if !strings.Contains(doc, change[0]) {
 			t.Fatalf("%s: nothing to change", name)
@@ -88,7 +96,12 @@ func TestReleaseSyntaxes(t *testing.T) {
 		}
 	}
 
-	// Files of major 1 have no definitions and stay valid.
+	// Files in format 2 have no applications, in format 1 no syntaxes either.
+	r.SchemaVersion, r.Applications = 2, nil
+	r.Syntaxes[0].Application, r.Checks[0].Application = "", ""
+	if err := Release(r.Bytes()); err != nil {
+		t.Error(err)
+	}
 	r.SchemaVersion, r.Syntaxes = 1, nil
 	if err := Release(r.Bytes()); err != nil {
 		t.Error(err)

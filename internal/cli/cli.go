@@ -26,8 +26,8 @@ import (
 
 const usage = `Usage: updates <command> [flags]
 
-  validate       check schema, syntaxes, references, dates, links and that
-                 published versions are unchanged
+  validate       check schema, definitions, references, dates, links and
+                 that published versions are unchanged
   fetch-check    download all artifacts and licences and compare the hashes
   hash <url>     print hashes as XML for a new version [--file <path in archive>]...
   plan           show which releases would be made, and why
@@ -42,6 +42,8 @@ const usage = `Usage: updates <command> [flags]
 
 Flags:
   --checks checks      directory of the checks
+  --applications applications.xml
+                       definitions of the applications
   --syntaxes syntaxes.xml
                        definitions of the syntaxes
   --certs certs        directory of certificates and crl/
@@ -66,7 +68,7 @@ type App struct {
 }
 
 type options struct {
-	checks, syntaxes, certs, releases, in, out, commit, root, repo string
+	checks, applications, syntaxes, certs, releases, in, out, commit, root, repo string
 
 	resign bool
 	files  []string
@@ -82,6 +84,7 @@ func (a *App) Run(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	fs.StringVar(&o.checks, "checks", "checks", "")
+	fs.StringVar(&o.applications, "applications", "applications.xml", "")
 	fs.StringVar(&o.syntaxes, "syntaxes", "syntaxes.xml", "")
 	fs.StringVar(&o.certs, "certs", "certs", "")
 	fs.StringVar(&o.releases, "releases", "releases", "")
@@ -136,12 +139,22 @@ func (a *App) Run(ctx context.Context, args []string) error {
 	return cmd.run(ctx, o, arg)
 }
 
-// load reads the repository and the published releases and validates both.
-func (a *App) load(o options) (in release.Input, err error) {
+// repository reads the definitions and checks.
+func repository(o options) (in release.Input, err error) {
+	if in.Applications, err = catalog.LoadApplications(o.applications); err != nil {
+		return in, err
+	}
 	if in.Syntaxes, err = catalog.LoadSyntaxes(o.syntaxes); err != nil {
 		return in, err
 	}
-	if in.Checks, err = catalog.Load(o.checks); err != nil {
+	in.Checks, err = catalog.Load(o.checks)
+	return in, err
+}
+
+// load reads the repository and the published releases and validates both.
+func (a *App) load(o options) (release.Input, error) {
+	in, err := repository(o)
+	if err != nil {
 		return in, err
 	}
 	if in.Published, in.Tags, err = a.published(o); err != nil {
@@ -151,7 +164,7 @@ func (a *App) load(o options) (in release.Input, err error) {
 	for _, p := range in.Published {
 		old = append(old, p.Release)
 	}
-	return in, rules.Validate(in.Syntaxes, in.Checks, old)
+	return in, rules.Validate(in.Applications, in.Syntaxes, in.Checks, old)
 }
 
 // published reads and verifies the releases that pull has written. Without
@@ -206,24 +219,20 @@ func (a *App) validate(_ context.Context, o options, _ string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(a.Out, "%d syntaxes and %d checks are valid, compared with %d published releases\n",
-		len(in.Syntaxes), len(in.Checks), len(in.Published))
+	fmt.Fprintf(a.Out, "%d applications, %d syntaxes and %d checks are valid, compared with %d published releases\n",
+		len(in.Applications), len(in.Syntaxes), len(in.Checks), len(in.Published))
 	return nil
 }
 
 func (a *App) fetchCheck(ctx context.Context, o options, _ string) error {
-	syntaxes, err := catalog.LoadSyntaxes(o.syntaxes)
+	in, err := repository(o)
 	if err != nil {
 		return err
 	}
-	checks, err := catalog.Load(o.checks)
-	if err != nil {
+	if err := rules.Validate(in.Applications, in.Syntaxes, in.Checks, nil); err != nil {
 		return err
 	}
-	if err := rules.Validate(syntaxes, checks, nil); err != nil {
-		return err
-	}
-	return a.Fetch.Check(ctx, syntaxes, checks, a.Out)
+	return a.Fetch.Check(ctx, in.Syntaxes, in.Checks, a.Out)
 }
 
 func (a *App) hash(ctx context.Context, o options, url string) error {
