@@ -1,19 +1,34 @@
 # Format
 
-`schema/check.xsd` describes `checks/<id>/check.xml`, `schema/syntaxes.xsd`
-`syntaxes.xml`, and `schema/release.xsd` the release file
-`invoice-checker-updates.xml`. Both use the namespace
-`urn:riep-tech:invoice-checker:updates:1` and XML Schema 1.1. This page says
-what the schemas cannot.
+`schema/check.xsd` describes `checks/<id>/check.xml`, `schema/applications.xsd`
+`applications.xml`, `schema/syntaxes.xsd` `syntaxes.xml`, and
+`schema/release.xsd` the release file `invoice-checker-updates.xml`. All use the
+namespace `urn:riep-tech:invoice-checker:updates:1` and XML Schema 1.1. This
+page says what the schemas cannot.
+
+## Application
+
+An application is a kind of document that is checked. `applications.xml` defines
+them, each with `id`, `name` and `description`. So far there is one, `invoice`.
+
+Every syntax and every check names its `application`, for good. A check uses only
+syntaxes and requires only checks of its own application. The ids of syntaxes
+and checks are unique across all applications.
+
+Two terms depend on the application:
+
+| Application | Identifier of the document | Date that selects the version |
+|---|---|---|
+| `invoice` | BT-24 | issue date, BT-2 |
 
 ## Syntax
 
 `syntaxes.xml` defines what the ids in the attribute `syntax` of an artifact
-stand for. The release file starts with these definitions.
+stand for. They follow the applications in the release file.
 
 - `id` is the short code, such as `ubl-invoice`. It never changes.
 - `namespace` and `root` are the root element of the documents. A client
-  recognises the syntax of an invoice by them; no two syntaxes have the same.
+  recognises the syntax of a document by them; no two syntaxes have the same.
 - Each `version` has the official `schema`: all its files with link and hash,
   one of them with `entry="true"`. The paths are relative to each other, so that
   the references between the files work once they are stored that way.
@@ -27,17 +42,17 @@ as such. The namespaces do not tell the versions apart either.
 - `id` is the name of the directory and never changes.
 - `minEngine` is the lowest version of the invoice-checker that can run the
   check.
-- An `identifier` is the exact value of BT-24, with its type: `CORE`, `CIUS` or
-  `EXTENSION`. Identifiers of the check apply to all its versions, those of a
-  version are added to them.
+- An `identifier` is the exact value of the identifier of the document, for
+  invoices BT-24, with its type: `CORE`, `CIUS` or `EXTENSION`. Identifiers of
+  the check apply to all its versions, those of a version are added to them.
 - Two checks may have the same identifier.
 
 ## Version
 
 - `published` is the day the publisher released the version.
-- `validFrom` and `validTo` are the first and last issue date (BT-2) of the
-  invoices it applies to. `validTo` is there only if the publisher names a
-  last day.
+- `validFrom` and `validTo` are the first and last date of the documents it
+  applies to, for invoices the issue date (BT-2). `validTo` is there only if
+  the publisher names a last day.
 - `status` is `active` or `withdrawn`, the latter with a `reason`. An active
   version cannot require a withdrawn one.
 - `requires` names one version of another check that has to run as well. It
@@ -62,8 +77,8 @@ as such. The namespaces do not tell the versions apart either.
 
 ## Release
 
-The release file holds the syntaxes and all checks of its major in full, and in
-the root element, all of it signed:
+The release file holds the applications, the syntaxes and all checks of its
+major in full, and in the root element, all of it signed:
 
 | Attribute | Meaning |
 |---|---|
@@ -73,9 +88,15 @@ the root element, all of it signed:
 | `commit` | the commit it was built from |
 | `supportedUntil` | last day of maintenance, only if the major has a successor |
 
-`schemaVersion` 2 brought the definitions of the syntaxes. Files with
-`schemaVersion` 1 have none and know `ubl-invoice`, `ubl-creditnote` and `cii`
-only. `release.xsd` describes both.
+`release.xsd` describes all values of `schemaVersion` so far:
+
+| `schemaVersion` | |
+|---|---|
+| 1 | no definitions; the syntaxes are `ubl-invoice`, `ubl-creditnote` and `cii` |
+| 2 | defines the syntaxes |
+| 3 | defines the applications |
+
+Before 3, every syntax and check belongs to the application `invoice`.
 
 A check with `internal="true"` is there only because another one requires it.
 
@@ -110,13 +131,13 @@ look for its own.
 
 ### Choose checks
 
-1. All checks apply that are not `internal` and have the BT-24 of the invoice
-   as an identifier of the version chosen in step 2, and an artifact for its
-   syntax. There can be several.
+1. All checks apply that are not `internal` and have the identifier of the
+   document, for invoices BT-24, as an identifier of the version chosen in step
+   2, and an artifact for its syntax. There can be several.
 2. For each, the version applies that is `active`, has a `minEngine` the client
-   meets, and the latest `validFrom` that is not after the issue date (BT-2),
-   as long as `validTo` is not before it. With the same `validFrom`, the later
-   `published` decides.
+   meets, and the latest `validFrom` that is not after the date of the
+   document, for invoices BT-2, as long as `validTo` is not before it. With the
+   same `validFrom`, the later `published` decides.
 3. All that the version `requires`, and what that requires in turn, runs before
    it, in exactly the versions named and whatever their dates.
 
