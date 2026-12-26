@@ -25,8 +25,9 @@ const usage = `Usage: pki <command> --dir <directory outside of Git> [flags]
   revoke --name <name>                  revoke a certificate
          [--issuer intermediate] [--reason keyCompromise]
   crl    [--issuer intermediate]        renew a revocation list
-  key    --name <name>                  print a key without encryption, to be
-                                        piped into gh secret set
+  key    --name <name>                  print a key without encryption, for
+                                        the secret SIGNING_KEY; see
+                                        docs/signing.md
 
 Keys are encrypted with a passphrase. It is asked for, or read from
 PKI_PASSPHRASE if that is set.
@@ -82,7 +83,7 @@ func run(args []string) error {
 		return p.CRL(*issuer)
 	case "key":
 		if term.IsTerminal(int(os.Stdout.Fd())) {
-			return errors.New("will not print a private key to the terminal, pipe it into gh secret set")
+			return errors.New("will not print a private key to the terminal, see docs/signing.md")
 		}
 		key, err := p.Key(*name)
 		if err != nil {
