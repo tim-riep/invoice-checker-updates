@@ -42,8 +42,12 @@ release is `1.0`.
   maintenance ends, and `minEngine` stays as it was there, because their clients
   may not know the new format.
 - A new application, a new syntax or a new version of one is no new check: the
-  next number. The first check of an application makes a new major, as every new
-  check does.
+  next number. So is a new country or usage, and any change of one: it can only
+  name checks of the major. The first check of an application makes a new
+  major, as every new check does.
+
+- In an older major, countries leave out the checks that major does not have,
+  and usages in which none is left.
 
 ## Published versions never change
 
@@ -51,9 +55,9 @@ After its first release, only these may change in a version: URLs, `validTo`,
 `status` and `reason`. If a hash is wrong, the version is withdrawn and a new
 one added. If another version requires it, that one is withdrawn and replaced
 as well. Versions are never deleted. The same holds for the versions of a
-syntax: only their URLs may change, and its root element never does. Syntaxes
-and checks never change their application. `updates validate` compares with the
-published releases.
+syntax: only their URLs may change, and its root element and the place of the
+identifier never do. Syntaxes and checks never change their application.
+`updates validate` compares with the published releases.
 
 ## Interrupted runs
 

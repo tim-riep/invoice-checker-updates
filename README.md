@@ -12,7 +12,8 @@ others, only links, hashes and metadata.
 |---|---|
 | `checks/<id>/check.xml` | one kind of check with all its versions |
 | `applications.xml` | the kinds of documents that are checked, so far invoices |
-| `syntaxes.xml` | their syntaxes: root element, versions and official schemas |
+| `syntaxes.xml` | their syntaxes: root element, place of the identifier, versions and official schemas |
+| `countries.xml` | what is checked in a country |
 | `schema/` | the format as XML Schema 1.1 |
 | `certs/` | signing and intermediate certificates, current and former, and revocation lists |
 | `cmd/updates` | validates, plans, builds, signs and verifies releases |
