@@ -312,23 +312,29 @@ func TestBytesAreDeterministic(t *testing.T) {
 // A new format makes a new major. The old one stays readable for its clients.
 func TestNewFormat(t *testing.T) {
 	r := &repo{t: t}
-	r.publish(Planned{Release: model.Release{SchemaVersion: 1, Major: 1, Issued: "2026-01-10T12:00:00Z", Commit: commit,
-		Checks: []model.Check{check("a", "1")}}})
+	syntax := model.Syntax{ID: "cii", Namespace: "urn:cii", Root: "Invoice", Name: "CII"}
+	r.publish(
+		Planned{Release: model.Release{SchemaVersion: 1, Major: 1, Issued: "2026-01-10T12:00:00Z", Commit: commit,
+			Checks: []model.Check{check("a", "1")}}},
+		Planned{Release: model.Release{SchemaVersion: 2, Major: 2, Issued: "2026-01-20T12:00:00Z", Commit: commit,
+			Syntaxes: []model.Syntax{syntax}, Checks: []model.Check{check("a", "1")}}})
 	now := check("a", "1")
-	now.MinEngine = "1.1"
-	in := Input{Syntaxes: []model.Syntax{{ID: "cii", Namespace: "urn:cii", Root: "Invoice", Name: "CII"}},
-		Checks: []model.Check{now}, Published: r.published, Now: at("2026-02-01"), Commit: commit}
+	now.MinEngine, now.Application = "1.2", "invoice"
+	in := Input{Applications: []model.Application{{ID: "invoice"}},
+		Syntaxes: []model.Syntax{{ID: "cii", Application: "invoice", Namespace: "urn:cii", Root: "Invoice", Name: "CII"}},
+		Checks:   []model.Check{now}, Published: r.published, Now: at("2026-02-01"), Commit: commit}
 	plan, err := Plan(in)
 	if err != nil {
 		t.Fatal(err)
 	}
-	expect(t, plan, "2.0[a] 1.1[a]until 2026-04-01")
+	expect(t, plan, "3.0[a] 2.1[a]until 2026-04-01 1.1[a]until 2026-03-20")
 	for i, want := range []struct {
-		format, syntaxes int
-		minEngine        string
-	}{{2, 1, "1.1"}, {1, 0, "1.0"}} {
+		format, applications, syntaxes int
+		application, minEngine         string
+	}{{3, 1, 1, "invoice", "1.2"}, {2, 0, 1, "", "1.0"}, {1, 0, 0, "", "1.0"}} {
 		p := plan[i]
-		if p.SchemaVersion != want.format || len(p.Syntaxes) != want.syntaxes || p.Checks[0].MinEngine != want.minEngine {
+		if p.SchemaVersion != want.format || len(p.Applications) != want.applications || len(p.Syntaxes) != want.syntaxes ||
+			p.Checks[0].Application != want.application || len(p.Syntaxes) > 0 && p.Syntaxes[0].Application != want.application || p.Checks[0].MinEngine != want.minEngine {
 			t.Errorf("%s: schemaVersion %d, %d syntaxes, minEngine %s", p.Tag(), p.SchemaVersion, len(p.Syntaxes), p.Checks[0].MinEngine)
 		}
 	}
@@ -344,7 +350,7 @@ func TestNewFormat(t *testing.T) {
 	if plan, err = Plan(in); err != nil {
 		t.Fatal(err)
 	}
-	expect(t, plan, "2.1[a]")
+	expect(t, plan, "3.1[a] 2.2[a]until 2026-04-01")
 
 	r.published[0].SchemaVersion = model.SchemaVersion + 1
 	in.Published = r.published

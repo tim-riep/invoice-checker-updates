@@ -4,13 +4,15 @@
            xmlns="urn:riep-tech:invoice-checker:updates:1"
            xmlns:u="urn:riep-tech:invoice-checker:updates:1"
            targetNamespace="urn:riep-tech:invoice-checker:updates:1"
-           elementFormDefault="qualified" version="2">
+           elementFormDefault="qualified" version="3">
 
   <xs:include schemaLocation="check.xsd"/>
 
   <xs:element name="updates">
     <xs:complexType>
       <xs:sequence>
+        <!-- Since schemaVersion 3. -->
+        <xs:element name="application" type="ApplicationType" minOccurs="0" maxOccurs="unbounded"/>
         <!-- Since schemaVersion 2. -->
         <xs:element name="syntax" type="SyntaxDefinitionType" minOccurs="0" maxOccurs="unbounded"/>
         <xs:element name="check" type="ReleasedCheckType" maxOccurs="unbounded"/>
@@ -38,14 +40,27 @@
       <!-- The last day of maintenance. Only majors with a successor have it. -->
       <xs:attribute name="supportedUntil" type="DateType"/>
       <xs:assert test="(@schemaVersion = 1) = empty(u:syntax)"/>
-      <!-- Every syntax in use is defined. Before schemaVersion 2 there were
-           three, without a definition. -->
-      <xs:assert test="every $a in u:check/u:version/u:artifact,
+      <xs:assert test="(@schemaVersion &lt; 3) = empty(u:application)"/>
+      <!-- Since schemaVersion 3 every syntax and check belongs to an
+           application that is defined. -->
+      <xs:assert test="if (@schemaVersion &lt; 3)
+                       then empty((u:syntax, u:check)/@application)
+                       else every $x in (u:syntax, u:check)
+                            satisfies string($x/@application) = u:application/string(@id)"/>
+      <!-- Every syntax in use is defined, in the application of the check.
+           Before schemaVersion 2 there were three, without a definition. -->
+      <xs:assert test="every $c in u:check,
+                             $a in $c/u:version/u:artifact,
                              $s in tokenize(normalize-space(string($a/@syntax)), ' ')
-                       satisfies $s = (if (@schemaVersion = 1)
-                                       then ('ubl-invoice', 'ubl-creditnote', 'cii')
-                                       else u:syntax/string(@id))"/>
+                       satisfies if (@schemaVersion = 1)
+                                 then $s = ('ubl-invoice', 'ubl-creditnote', 'cii')
+                                 else string($c/@application) =
+                                      u:syntax[string(@id) = $s]/string(@application)"/>
     </xs:complexType>
+    <xs:unique name="ApplicationId">
+      <xs:selector xpath="u:application"/>
+      <xs:field xpath="@id"/>
+    </xs:unique>
     <xs:unique name="SyntaxId">
       <xs:selector xpath="u:syntax"/>
       <xs:field xpath="@id"/>

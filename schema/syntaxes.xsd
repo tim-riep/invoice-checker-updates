@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Format of syntaxes.xml, which defines the syntaxes of invoices. -->
+<!-- Format of syntaxes.xml, which defines the syntaxes of the documents. -->
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
            xmlns="urn:riep-tech:invoice-checker:updates:1"
            xmlns:u="urn:riep-tech:invoice-checker:updates:1"
            targetNamespace="urn:riep-tech:invoice-checker:updates:1"
-           elementFormDefault="qualified" version="2">
+           elementFormDefault="qualified" version="3">
 
   <xs:include schemaLocation="check.xsd"/>
 
@@ -13,6 +13,8 @@
       <xs:sequence>
         <xs:element name="syntax" type="SyntaxDefinitionType" maxOccurs="unbounded"/>
       </xs:sequence>
+      <!-- Only releases before schemaVersion 3 go without. -->
+      <xs:assert test="every $s in u:syntax satisfies exists($s/@application)"/>
     </xs:complexType>
     <xs:unique name="SyntaxId">
       <xs:selector xpath="u:syntax"/>

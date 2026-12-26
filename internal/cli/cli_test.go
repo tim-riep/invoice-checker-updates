@@ -42,6 +42,7 @@ func TestReleaseRoundTrip(t *testing.T) {
 	must(t, err)
 	must(t, os.CopyFS(path("checks"), os.DirFS("../../checks")))
 	copyFile(t, "../../syntaxes.xml", path("syntaxes.xml"))
+	copyFile(t, "../../applications.xml", path("applications.xml"))
 
 	var warnings bytes.Buffer
 	env := map[string]string{"SIGNING_KEY": string(key), "SIGNING_CERT_CHAIN": string(chain)}
@@ -49,7 +50,7 @@ func TestReleaseRoundTrip(t *testing.T) {
 		var out bytes.Buffer
 		app := &App{Now: func() time.Time { return now }, Getenv: func(k string) string { return env[k] }, Out: &out, Err: &warnings}
 		err := app.Run(context.Background(), append(args,
-			"--checks", path("checks"), "--syntaxes", path("syntaxes.xml"), "--certs", path("certs"), "--releases", path("releases")))
+			"--checks", path("checks"), "--applications", path("applications.xml"), "--syntaxes", path("syntaxes.xml"), "--certs", path("certs"), "--releases", path("releases")))
 		return out.String(), err
 	}
 	expect := func(want string, args ...string) {
@@ -111,7 +112,7 @@ func TestReleaseRoundTrip(t *testing.T) {
 	must(t, os.WriteFile(file, original, 0o644))
 
 	// A new check: a new major and a last word for the old one.
-	extra := `<check xmlns="` + model.Namespace + `" id="extra" minEngine="1.0"><name>E</name><description>E</description>
+	extra := `<check xmlns="` + model.Namespace + `" id="extra" application="invoice" minEngine="1.0"><name>E</name><description>E</description>
 <identifier type="CIUS">urn:extra</identifier><version id="1" published="2027-01-01" validFrom="2027-01-01" status="active">
 <requires check="en16931" version="1.3.17"/><artifact type="xslt" syntax="cii" order="1"><download sha256="` + strings.Repeat("a", 64) + `">
 <url>https://example.com/a.xslt</url></download></artifact><license url="https://example.com/l"/></version></check>`
@@ -132,7 +133,7 @@ func TestCertsHoldNoKeys(t *testing.T) {
 	dir := t.TempDir()
 	must(t, os.WriteFile(filepath.Join(dir, "signer.pem"), []byte("-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n"), 0o600))
 	app := &App{Now: time.Now, Getenv: os.Getenv, Out: io.Discard, Err: io.Discard}
-	if err := app.Run(context.Background(), []string{"validate", "--checks", "../../checks", "--syntaxes", "../../syntaxes.xml", "--certs", dir}); err == nil {
+	if err := app.Run(context.Background(), []string{"validate", "--checks", "../../checks", "--applications", "../../applications.xml", "--syntaxes", "../../syntaxes.xml", "--certs", dir}); err == nil {
 		t.Error("a private key in certs/ was accepted")
 	}
 }

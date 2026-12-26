@@ -1,4 +1,4 @@
-// Package catalog reads the checks and syntaxes of the repository.
+// Package catalog reads the checks, syntaxes and applications of the repository.
 package catalog
 
 import (
@@ -14,20 +14,29 @@ import (
 // FileName is the one file of a check directory.
 const FileName = "check.xml"
 
+// LoadApplications reads and validates the definitions of the applications.
+func LoadApplications(file string) ([]model.Application, error) {
+	return definitions(file, xsd.Applications, model.ParseApplications)
+}
+
 // LoadSyntaxes reads and validates the definitions of the syntaxes.
 func LoadSyntaxes(file string) ([]model.Syntax, error) {
+	return definitions(file, xsd.Syntaxes, model.ParseSyntaxes)
+}
+
+func definitions[T any](file string, validate func([]byte) error, parse func([]byte) ([]T, error)) ([]T, error) {
 	doc, err := os.ReadFile(file)
 	if err != nil {
 		return nil, err
 	}
-	if err := xsd.Syntaxes(doc); err != nil {
+	if err := validate(doc); err != nil {
 		return nil, fmt.Errorf("%s: %w", file, err)
 	}
-	syntaxes, err := model.ParseSyntaxes(doc)
+	out, err := parse(doc)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", file, err)
 	}
-	return syntaxes, nil
+	return out, nil
 }
 
 // Load reads and validates dir/<id>/check.xml for every directory in dir.

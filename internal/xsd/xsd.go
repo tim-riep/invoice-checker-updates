@@ -16,6 +16,9 @@ var (
 	check = sync.OnceValues(func() (*engine.Schema, error) {
 		return compile(schema.Check)
 	})
+	applications = sync.OnceValues(func() (*engine.Schema, error) {
+		return compile(schema.Applications, schema.Check)
+	})
 	syntaxes = sync.OnceValues(func() (*engine.Schema, error) {
 		return compile(schema.Syntaxes, schema.Check)
 	})
@@ -26,6 +29,9 @@ var (
 
 // Check validates a check.xml.
 func Check(doc []byte) error { return validate(check, doc) }
+
+// Applications validates an applications.xml.
+func Applications(doc []byte) error { return validate(applications, doc) }
 
 // Syntaxes validates a syntaxes.xml.
 func Syntaxes(doc []byte) error { return validate(syntaxes, doc) }

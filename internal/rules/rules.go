@@ -16,9 +16,11 @@ import (
 )
 
 // Validate checks the checks of the repository against each other and against
-// the published releases, and that every syntax they use is defined.
-func Validate(syntaxes []model.Syntax, checks []model.Check, published []model.Release) error {
-	errs := validateSyntaxes(syntaxes)
+// the published releases, and that every application and syntax
+// they use is defined.
+func Validate(applications []model.Application, syntaxes []model.Syntax, checks []model.Check, published []model.Release) error {
+	errs := validateApplications(applications, syntaxes, checks)
+	errs = append(errs, validateSyntaxes(syntaxes)...)
 	seen := map[string]bool{}
 	for _, c := range checks {
 		if seen[c.ID] {
@@ -31,10 +33,53 @@ func Validate(syntaxes []model.Syntax, checks []model.Check, published []model.R
 	errs = append(errs, references(checks)...)
 	errs = append(errs, cycles(checks)...)
 	for _, r := range published {
+		for _, old := range r.Applications {
+			if model.FindApplication(applications, old.ID) == nil {
+				errs = append(errs, fmt.Errorf("application %s: published in %s, must not be deleted", old.ID, r.Tag()))
+			}
+		}
 		errs = append(errs, unchangedSyntaxes(syntaxes, r)...)
 		errs = append(errs, unchanged(checks, r)...)
 	}
 	return errors.Join(errs...)
+}
+
+// validateApplications also checks that syntaxes, checks and what they require
+// stay within one application.
+func validateApplications(applications []model.Application, syntaxes []model.Syntax, checks []model.Check) (errs []error) {
+	fail := func(format string, args ...any) { errs = append(errs, fmt.Errorf(format, args...)) }
+	ids := map[string]bool{}
+	for _, a := range applications {
+		if ids[a.ID] {
+			fail("application %s: defined twice", a.ID)
+		}
+		ids[a.ID] = true
+	}
+	for _, s := range syntaxes {
+		if !ids[s.Application] {
+			fail("syntax %s: application %q is not defined", s.ID, s.Application)
+		}
+	}
+	for _, c := range checks {
+		if !ids[c.Application] {
+			fail("%s: application %q is not defined", c.ID, c.Application)
+		}
+		for _, v := range c.Versions {
+			for _, a := range v.Artifacts {
+				for _, id := range a.Syntaxes() {
+					if s := model.FindSyntax(syntaxes, id); s != nil && s.Application != c.Application {
+						fail("%s %s: syntax %s belongs to application %s, not %s", c.ID, v.ID, id, s.Application, c.Application)
+					}
+				}
+			}
+			for _, r := range v.Requires {
+				if dep := model.Find(checks, r.Check); dep != nil && dep.Application != c.Application {
+					fail("%s %s: requires %s of application %s, not %s", c.ID, v.ID, r.Check, dep.Application, c.Application)
+				}
+			}
+		}
+	}
+	return errs
 }
 
 func validateSyntaxes(syntaxes []model.Syntax) (errs []error) {
@@ -47,7 +92,7 @@ func validateSyntaxes(syntaxes []model.Syntax) (errs []error) {
 			fail("defined twice")
 		}
 		ids[s.ID] = true
-		// Clients recognise the syntax of an invoice by its root element.
+		// Clients recognise the syntax of a document by its root element.
 		root := "{" + s.Namespace + "}" + s.Root
 		if other := roots[root]; other != "" {
 			fail("same root element as %s, no client could tell them apart", other)
@@ -315,6 +360,9 @@ func unchangedSyntaxes(syntaxes []model.Syntax, r model.Release) (errs []error) 
 			fail("must not be deleted")
 			continue
 		}
+		if moved(r, old.Application, now.Application) {
+			fail("its application must not change")
+		}
 		if old.Namespace != now.Namespace || old.Root != now.Root {
 			fail("its root element must not change")
 		}
@@ -327,6 +375,12 @@ func unchangedSyntaxes(syntaxes []model.Syntax, r model.Release) (errs []error) 
 		}
 	}
 	return errs
+}
+
+// moved reports whether an application differs from the one in a release that
+// has applications.
+func moved(r model.Release, old, now string) bool {
+	return r.SchemaVersion >= model.SchemaVersionApplications && old != now
 }
 
 func frozenSyntax(v model.SyntaxVersion) string {
@@ -344,6 +398,9 @@ func unchanged(checks []model.Check, r model.Release) (errs []error) {
 		now := model.Find(checks, old.ID)
 		if now == nil {
 			continue
+		}
+		if moved(r, old.Application, now.Application) {
+			errs = append(errs, fmt.Errorf("%s: published in %s, its application must not change", old.ID, r.Tag()))
 		}
 		for _, ov := range old.Versions {
 			nv := now.Version(ov.ID)
