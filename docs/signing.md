@@ -72,10 +72,15 @@ Then:
 3. Create the environment `release` with required reviewers, for `main` only,
    and store the secrets:
 
-       ./pki key --dir /media/usb/pki --name signer-2027-01 |
-         gh secret set SIGNING_KEY --env release --repo tim-riep/invoice-checker-updates
+       KEY=$(./pki key --dir /media/usb/pki --name signer-2027-01) &&
+         printf '%s\n' "$KEY" | gh secret set SIGNING_KEY --env release --repo tim-riep/invoice-checker-updates
+       unset KEY
        gh secret set SIGNING_CERT_CHAIN --env release --repo tim-riep/invoice-checker-updates \
          < /media/usb/pki/signer-2027-01.chain.pem
+
+   Do not pipe `pki key` straight into `gh`. Both would start at once, and `gh`
+   asks the terminal for its background colour: the answer ends up in the
+   passphrase, which is then wrong.
 
 ## Change the signing certificate
 
@@ -182,4 +187,4 @@ openssl ca -config ca.cnf -name ca_intermediate -gencrl -crldays 120 \
 To revoke, `openssl ca -config ca.cnf -name ca_intermediate -revoke signer.crt
 -crl_reason keyCompromise -cert intermediate.crt -keyfile intermediate.key`,
 then make the list again. For the secret `SIGNING_KEY`, take the encryption off
-on the way: `openssl pkey -in signer.key | gh secret set SIGNING_KEY --env release`.
+on the way, with `KEY=$(openssl pkey -in signer.key)` in place of `pki key` above.
