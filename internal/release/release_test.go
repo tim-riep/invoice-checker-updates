@@ -216,7 +216,7 @@ func TestInternalIsNotConfirmed(t *testing.T) {
 	internal := b
 	internal.Internal = true
 	r := &repo{t: t}
-	r.publish(Planned{Release: model.Release{SchemaVersion: 1, Major: 1, Issued: "2026-01-10T12:00:00Z", Checks: []model.Check{a, internal}}})
+	r.publish(Planned{Release: model.Release{SchemaVersion: model.SchemaVersion, Major: 1, Issued: "2026-01-10T12:00:00Z", Checks: []model.Check{a, internal}}})
 	expect(t, r.release("2026-02-01", a, b), "2.0[a b] 1.1[a b(internal)]until 2026-04-01")
 }
 
@@ -306,5 +306,49 @@ func TestBytesAreDeterministic(t *testing.T) {
 	slices.Reverse(a.Versions)
 	if two := r.plan("2026-01-10", b, a)[0].Bytes(); string(one) != string(two) {
 		t.Errorf("differ:\n%s\n%s", one, two)
+	}
+}
+
+// A new format makes a new major. The old one stays readable for its clients.
+func TestNewFormat(t *testing.T) {
+	r := &repo{t: t}
+	r.publish(Planned{Release: model.Release{SchemaVersion: 1, Major: 1, Issued: "2026-01-10T12:00:00Z", Commit: commit,
+		Checks: []model.Check{check("a", "1")}}})
+	now := check("a", "1")
+	now.MinEngine = "1.1"
+	in := Input{Syntaxes: []model.Syntax{{ID: "cii", Namespace: "urn:cii", Root: "Invoice", Name: "CII"}},
+		Checks: []model.Check{now}, Published: r.published, Now: at("2026-02-01"), Commit: commit}
+	plan, err := Plan(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expect(t, plan, "2.0[a] 1.1[a]until 2026-04-01")
+	for i, want := range []struct {
+		format, syntaxes int
+		minEngine        string
+	}{{2, 1, "1.1"}, {1, 0, "1.0"}} {
+		p := plan[i]
+		if p.SchemaVersion != want.format || len(p.Syntaxes) != want.syntaxes || p.Checks[0].MinEngine != want.minEngine {
+			t.Errorf("%s: schemaVersion %d, %d syntaxes, minEngine %s", p.Tag(), p.SchemaVersion, len(p.Syntaxes), p.Checks[0].MinEngine)
+		}
+	}
+
+	// After that nothing changes, and a new version of a syntax only counts up.
+	r.publish(plan...)
+	in.Published, in.Now = r.published, at("2026-02-02")
+	if plan, err = Plan(in); err != nil || len(plan) != 0 {
+		t.Errorf("got %s, %v", text(plan), err)
+	}
+	in.Syntaxes = []model.Syntax{in.Syntaxes[0]}
+	in.Syntaxes[0].Versions = []model.SyntaxVersion{{ID: "2"}}
+	if plan, err = Plan(in); err != nil {
+		t.Fatal(err)
+	}
+	expect(t, plan, "2.1[a]")
+
+	r.published[0].SchemaVersion = model.SchemaVersion + 1
+	in.Published = r.published
+	if _, err := Plan(in); err == nil {
+		t.Error("an unknown format was accepted")
 	}
 }

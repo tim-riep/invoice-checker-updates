@@ -133,10 +133,10 @@ func Hash(data []byte) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// Check downloads every link of every version that is not withdrawn and
-// compares the content. It reports all problems, not only the first, and
+// Check downloads every link of every syntax and of every version that is not
+// withdrawn and compares the content. It reports all problems, not only the first, and
 // writes a line per link to log.
-func (f *Fetcher) Check(ctx context.Context, checks []model.Check, log io.Writer) error {
+func (f *Fetcher) Check(ctx context.Context, syntaxes []model.Syntax, checks []model.Check, log io.Writer) error {
 	var errs []error
 	done := map[string][]byte{}
 	get := func(url string) ([]byte, error) {
@@ -149,33 +149,44 @@ func (f *Fetcher) Check(ctx context.Context, checks []model.Check, log io.Writer
 		}
 		return data, err
 	}
+	check := func(name string, artifacts []model.Artifact, license string) {
+		report := func(url string, err error) {
+			state := "ok"
+			if err != nil {
+				state = "FAILED: " + err.Error()
+				errs = append(errs, fmt.Errorf("%s: %w", name, err))
+			}
+			fmt.Fprintf(log, "%s: %s %s\n", name, url, state)
+		}
+		for _, a := range artifacts {
+			for _, url := range a.Source().URLs {
+				data, err := get(url)
+				if err == nil {
+					err = f.artifact(a, data)
+				}
+				report(url, err)
+			}
+		}
+		data, err := get(license)
+		if err == nil && len(bytes.TrimSpace(data)) == 0 {
+			err = errors.New("the licence is empty")
+		}
+		report(license, err)
+	}
+	for _, s := range syntaxes {
+		for _, v := range s.Versions {
+			var files []model.Artifact
+			for _, file := range v.Schema {
+				files = append(files, model.Artifact{Download: &model.Download{SHA256: file.SHA256, URLs: file.URLs}})
+			}
+			check("syntax "+s.ID+" "+v.ID, files, v.License.URL)
+		}
+	}
 	for _, c := range checks {
 		for _, v := range c.Versions {
-			if v.Status == model.Withdrawn {
-				continue
+			if v.Status != model.Withdrawn {
+				check(c.ID+" "+v.ID, v.Artifacts, v.License.URL)
 			}
-			report := func(url string, err error) {
-				state := "ok"
-				if err != nil {
-					state = "FAILED: " + err.Error()
-					errs = append(errs, fmt.Errorf("%s %s: %w", c.ID, v.ID, err))
-				}
-				fmt.Fprintf(log, "%s %s: %s %s\n", c.ID, v.ID, url, state)
-			}
-			for _, a := range v.Artifacts {
-				for _, url := range a.Source().URLs {
-					data, err := get(url)
-					if err == nil {
-						err = f.artifact(a, data)
-					}
-					report(url, err)
-				}
-			}
-			data, err := get(v.License.URL)
-			if err == nil && len(bytes.TrimSpace(data)) == 0 {
-				err = errors.New("the licence is empty")
-			}
-			report(v.License.URL, err)
 		}
 	}
 	return errors.Join(errs...)

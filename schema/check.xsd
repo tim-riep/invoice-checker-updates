@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Format of checks/<id>/check.xml. The types are shared with release.xsd. -->
+<!-- Format of checks/<id>/check.xml. The types are shared with syntaxes.xsd and
+     release.xsd. -->
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
            xmlns="urn:riep-tech:invoice-checker:updates:1"
            targetNamespace="urn:riep-tech:invoice-checker:updates:1"
-           elementFormDefault="qualified" version="1">
+           elementFormDefault="qualified" version="2">
 
   <xs:element name="check" type="CheckType"/>
 
@@ -59,6 +60,44 @@
     <xs:attribute name="version" type="VersionIdType" use="required"/>
   </xs:complexType>
 
+  <!-- What an id in the attribute syntax of an artifact stands for. -->
+  <xs:complexType name="SyntaxDefinitionType">
+    <xs:sequence>
+      <xs:element name="name" type="TextType"/>
+      <xs:element name="version" type="SyntaxVersionType" maxOccurs="unbounded"/>
+    </xs:sequence>
+    <xs:attribute name="id" type="SyntaxIdType" use="required"/>
+    <!-- Namespace and local name of the root element. -->
+    <xs:attribute name="namespace" type="TokenType" use="required"/>
+    <xs:attribute name="root" type="xs:NCName" use="required"/>
+  </xs:complexType>
+
+  <xs:complexType name="SyntaxVersionType">
+    <xs:sequence>
+      <!-- The official schema of the syntax, exactly one file of it the entry.
+           The paths keep the references between the files. -->
+      <xs:element name="schema">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="file" type="SchemaFileType" maxOccurs="unbounded"/>
+          </xs:sequence>
+          <xs:assert test="count(*[@entry = true()]) = 1"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="license" type="LicenseType"/>
+    </xs:sequence>
+    <xs:attribute name="id" type="VersionIdType" use="required"/>
+  </xs:complexType>
+
+  <xs:complexType name="SchemaFileType">
+    <xs:sequence>
+      <xs:element name="url" type="UrlType" maxOccurs="unbounded"/>
+    </xs:sequence>
+    <xs:attribute name="path" type="TokenType" use="required"/>
+    <xs:attribute name="sha256" type="Sha256Type" use="required"/>
+    <xs:attribute name="entry" type="xs:boolean"/>
+  </xs:complexType>
+
   <!-- Either one file that is downloaded directly, or an archive and the files
        needed from it, exactly one of them the entry. -->
   <xs:complexType name="ArtifactType">
@@ -103,16 +142,17 @@
   <xs:simpleType name="SyntaxListType">
     <xs:restriction>
       <xs:simpleType>
-        <xs:list itemType="SyntaxType"/>
+        <xs:list itemType="SyntaxIdType"/>
       </xs:simpleType>
       <xs:minLength value="1"/>
     </xs:restriction>
   </xs:simpleType>
-  <xs:simpleType name="SyntaxType">
+  <!-- The ids are defined in syntaxes.xml. release.xsd checks that every one in
+       use has a definition. -->
+  <xs:simpleType name="SyntaxIdType">
     <xs:restriction base="xs:string">
-      <xs:enumeration value="ubl-invoice"/>
-      <xs:enumeration value="ubl-creditnote"/>
-      <xs:enumeration value="cii"/>
+      <xs:maxLength value="64"/>
+      <xs:pattern value="[a-z][a-z0-9]*(-[a-z0-9]+)*"/>
     </xs:restriction>
   </xs:simpleType>
   <xs:simpleType name="StatusType">

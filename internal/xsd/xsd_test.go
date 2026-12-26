@@ -39,7 +39,7 @@ func TestCheck(t *testing.T) {
 		"no validFrom":             {`validFrom="2026-01-01"`, ``},
 		"http":                     {`https://example.com/a`, `http://example.com/a`},
 		"hash in capitals":         {`sha256="a`, `sha256="A`},
-		"syntax":                   {`ubl-invoice cii`, `ubl`},
+		"syntax":                   {`ubl-invoice cii`, `UBL`},
 		"no syntax":                {`ubl-invoice cii`, ``},
 		"space in identifier":      {`>urn:a<`, `> urn:a<`},
 		"unknown element":          {`<name>`, `<x/><name>`},
@@ -64,5 +64,41 @@ func TestRelease(t *testing.T) {
 	r.Commit = "main"
 	if Release(r.Bytes()) == nil {
 		t.Error("a branch was accepted as commit")
+	}
+}
+
+func TestReleaseSyntaxes(t *testing.T) {
+	r := testkit.Release(1, 0, testkit.Now)
+	doc := string(r.Bytes())
+	for name, change := range map[string][2]string{
+		"undefined":        {`syntax="cii"`, `syntax="ubl-invoice"`},
+		"one undefined":    {`syntax="cii"`, `syntax="cii ubl-invoice"`},
+		"old format":       {`schemaVersion="2"`, `schemaVersion="1"`},
+		"no root element":  {` root="Invoice"`, ``},
+		"two entries":      {`<file path="common/b.xsd"`, `<file entry="true" path="common/b.xsd"`},
+		"no entry":         {` entry="true"`, ``},
+		"no schema":        {`<schema>`, `<noschema>`},
+		"hash in capitals": {`sha256="a`, `sha256="A`},
+	} {
+		if !strings.Contains(doc, change[0]) {
+			t.Fatalf("%s: nothing to change", name)
+		}
+		if Release([]byte(strings.Replace(doc, change[0], change[1], 1))) == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+
+	// Files of major 1 have no definitions and stay valid.
+	r.SchemaVersion, r.Syntaxes = 1, nil
+	if err := Release(r.Bytes()); err != nil {
+		t.Error(err)
+	}
+	r.Checks[0].Versions[0].Artifacts[0].Syntax = "cii other"
+	if Release(r.Bytes()) == nil {
+		t.Error("an unknown syntax was accepted in format 1")
+	}
+	r.SchemaVersion = 2
+	if Release(r.Bytes()) == nil {
+		t.Error("format 2 was accepted without definitions")
 	}
 }

@@ -62,6 +62,11 @@ func (r Release) Bytes() []byte {
 	w.open("updates", "xmlns", Namespace, "schemaVersion", strconv.Itoa(r.SchemaVersion),
 		"major", strconv.Itoa(r.Major), "number", strconv.Itoa(r.Number),
 		"issued", r.Issued, "commit", r.Commit, "supportedUntil", r.SupportedUntil)
+	syntaxes := slices.Clone(r.Syntaxes)
+	slices.SortFunc(syntaxes, func(a, b Syntax) int { return cmp.Compare(a.ID, b.ID) })
+	for _, s := range syntaxes {
+		w.syntax(s)
+	}
 	checks := slices.Clone(r.Checks)
 	slices.SortFunc(checks, func(a, b Check) int { return cmp.Compare(a.ID, b.ID) })
 	for _, c := range checks {
@@ -118,6 +123,28 @@ func (w *writer) text(name, value string, attrs ...string) {
 	w.WriteString(escape(value) + "</" + name + ">\n")
 }
 
+func (w *writer) syntax(s Syntax) {
+	w.open("syntax", "id", s.ID, "namespace", s.Namespace, "root", s.Root)
+	w.text("name", collapse(s.Name))
+	versions := slices.Clone(s.Versions)
+	slices.SortFunc(versions, func(a, b SyntaxVersion) int { return cmp.Compare(a.ID, b.ID) })
+	for _, v := range versions {
+		w.open("version", "id", v.ID)
+		w.open("schema")
+		files := slices.Clone(v.Schema)
+		slices.SortFunc(files, func(a, b SchemaFile) int { return cmp.Compare(a.Path, b.Path) })
+		for _, f := range files {
+			w.open("file", "path", f.Path, "sha256", f.SHA256, "entry", flag(f.Entry))
+			w.urls(f.URLs)
+			w.close("file")
+		}
+		w.close("schema")
+		w.empty("license", "spdx", v.License.SPDX, "url", v.License.URL)
+		w.close("version")
+	}
+	w.close("syntax")
+}
+
 func (w *writer) check(c Check) {
 	w.open("check", "id", c.ID, "minEngine", c.MinEngine, "internal", flag(c.Internal))
 	w.text("name", c.Name)
@@ -156,14 +183,18 @@ func (w *writer) artifact(a Artifact) {
 	}
 	src := a.Source()
 	w.open(name, "sha256", src.SHA256)
-	for _, u := range src.URLs {
-		w.text("url", u)
-	}
+	w.urls(src.URLs)
 	w.close(name)
 	for _, f := range a.Files {
 		w.empty("file", "path", f.Path, "sha256", f.SHA256, "entry", flag(f.Entry))
 	}
 	w.close("artifact")
+}
+
+func (w *writer) urls(urls []string) {
+	for _, u := range urls {
+		w.text("url", u)
+	}
 }
 
 func flag(b bool) string {

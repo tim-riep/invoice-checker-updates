@@ -78,10 +78,21 @@ func CRL(t testing.TB, issuer *Cert, next time.Time, revoked ...*Cert) *x509.Rev
 	return l
 }
 
+// Syntax is a definition with a schema of two files.
+func Syntax(id string) model.Syntax {
+	file := func(path string, entry bool) model.SchemaFile {
+		return model.SchemaFile{Path: path, SHA256: strings.Repeat("a", 64), Entry: entry, URLs: []string{"https://example.com/" + id + "/" + path}}
+	}
+	return model.Syntax{ID: id, Namespace: "urn:" + id, Root: "Invoice", Name: id,
+		Versions: []model.SyntaxVersion{{ID: "1", Schema: []model.SchemaFile{file("common/b.xsd", false), file("main/a.xsd", true)},
+			License: model.License{URL: "https://example.com/license"}}}}
+}
+
 // Release is a small release issued at a time.
 func Release(major, number int, issued time.Time) model.Release {
 	return model.Release{SchemaVersion: model.SchemaVersion, Major: major, Number: number,
 		Issued: issued.Format(model.TimeLayout), Commit: Commit,
+		Syntaxes: []model.Syntax{Syntax("cii")},
 		Checks: []model.Check{{ID: "a", MinEngine: "1.0", Name: "A & Ä", Description: "Test",
 			Identifiers: []model.Identifier{{Type: "CORE", Value: "urn:a"}},
 			Versions: []model.Version{{ID: "1", Published: "2026-01-01", ValidFrom: "2026-01-01", Status: model.Active,

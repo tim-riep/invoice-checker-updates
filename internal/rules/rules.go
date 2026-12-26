@@ -16,9 +16,9 @@ import (
 )
 
 // Validate checks the checks of the repository against each other and against
-// the published releases.
-func Validate(checks []model.Check, published []model.Release) error {
-	var errs []error
+// the published releases, and that every syntax they use is defined.
+func Validate(syntaxes []model.Syntax, checks []model.Check, published []model.Release) error {
+	errs := validateSyntaxes(syntaxes)
 	seen := map[string]bool{}
 	for _, c := range checks {
 		if seen[c.ID] {
@@ -26,13 +26,71 @@ func Validate(checks []model.Check, published []model.Release) error {
 		}
 		seen[c.ID] = true
 		errs = append(errs, validateCheck(c)...)
+		errs = append(errs, undefined(syntaxes, c)...)
 	}
 	errs = append(errs, references(checks)...)
 	errs = append(errs, cycles(checks)...)
 	for _, r := range published {
+		errs = append(errs, unchangedSyntaxes(syntaxes, r)...)
 		errs = append(errs, unchanged(checks, r)...)
 	}
 	return errors.Join(errs...)
+}
+
+func validateSyntaxes(syntaxes []model.Syntax) (errs []error) {
+	ids, roots := map[string]bool{}, map[string]string{}
+	for _, s := range syntaxes {
+		fail := func(format string, args ...any) {
+			errs = append(errs, fmt.Errorf("syntax %s: %s", s.ID, fmt.Sprintf(format, args...)))
+		}
+		if ids[s.ID] {
+			fail("defined twice")
+		}
+		ids[s.ID] = true
+		// Clients recognise the syntax of an invoice by its root element.
+		root := "{" + s.Namespace + "}" + s.Root
+		if other := roots[root]; other != "" {
+			fail("same root element as %s, no client could tell them apart", other)
+		}
+		roots[root] = s.ID
+		versions := map[string]bool{}
+		for _, v := range s.Versions {
+			if versions[v.ID] {
+				fail("version %s exists twice", v.ID)
+			}
+			versions[v.ID] = true
+			for _, msg := range schemaFiles(v.Schema) {
+				fail("%s: %s", v.ID, msg)
+			}
+			if err := CheckURL(v.License.URL); err != nil {
+				fail("%s: license: %v", v.ID, err)
+			}
+		}
+	}
+	return errs
+}
+
+func schemaFiles(files []model.SchemaFile) (msgs []string) {
+	var inside []model.File
+	for _, f := range files {
+		inside = append(inside, model.File{Path: f.Path, Entry: f.Entry})
+		msgs = append(msgs, links(f.URLs)...)
+	}
+	return append(msgs, paths(inside)...)
+}
+
+// undefined finds syntaxes of a check without a definition.
+func undefined(syntaxes []model.Syntax, c model.Check) (errs []error) {
+	for _, v := range c.Versions {
+		for _, a := range v.Artifacts {
+			for _, id := range a.Syntaxes() {
+				if model.FindSyntax(syntaxes, id) == nil {
+					errs = append(errs, fmt.Errorf("%s %s: syntax %s is not defined", c.ID, v.ID, id))
+				}
+			}
+		}
+	}
+	return errs
 }
 
 func validateCheck(c model.Check) (errs []error) {
@@ -90,35 +148,44 @@ func validateCheck(c model.Check) (errs []error) {
 	return errs
 }
 
-func artifact(a model.Artifact) (msgs []string) {
-	urls := map[string]bool{}
-	for _, u := range a.Source().URLs {
+func artifact(a model.Artifact) []string {
+	msgs := links(a.Source().URLs)
+	if a.Archive != nil {
+		msgs = append(msgs, paths(a.Files)...)
+	}
+	return msgs
+}
+
+func links(urls []string) (msgs []string) {
+	seen := map[string]bool{}
+	for _, u := range urls {
 		if err := CheckURL(u); err != nil {
 			msgs = append(msgs, err.Error())
 		}
-		if urls[u] {
+		if seen[u] {
 			msgs = append(msgs, fmt.Sprintf("%s is listed twice", u))
 		}
-		urls[u] = true
+		seen[u] = true
 	}
-	if a.Archive == nil {
-		return msgs
-	}
-	entries, paths := 0, map[string]bool{}
-	for _, f := range a.Files {
+	return msgs
+}
+
+func paths(files []model.File) (msgs []string) {
+	entries, seen := 0, map[string]bool{}
+	for _, f := range files {
 		if f.Entry {
 			entries++
 		}
 		if !SafePath(f.Path) {
-			msgs = append(msgs, fmt.Sprintf("path %q leaves the archive or is not in its simplest form", f.Path))
+			msgs = append(msgs, fmt.Sprintf("path %q leaves its directory or is not in its simplest form", f.Path))
 		}
-		if paths[f.Path] {
+		if seen[f.Path] {
 			msgs = append(msgs, fmt.Sprintf("path %q is listed twice", f.Path))
 		}
-		paths[f.Path] = true
+		seen[f.Path] = true
 	}
 	if entries != 1 {
-		msgs = append(msgs, fmt.Sprintf("an archive needs exactly one entry file, has %d", entries))
+		msgs = append(msgs, fmt.Sprintf("needs exactly one entry file, has %d", entries))
 	}
 	return msgs
 }
@@ -234,6 +301,40 @@ func cycles(checks []model.Check) (errs []error) {
 		}
 	}
 	return errs
+}
+
+// unchangedSyntaxes compares the definitions with a release. Versions may be
+// added; of what is there, only URLs and the name may differ.
+func unchangedSyntaxes(syntaxes []model.Syntax, r model.Release) (errs []error) {
+	for _, old := range r.Syntaxes {
+		fail := func(format string, args ...any) {
+			errs = append(errs, fmt.Errorf("syntax %s: published in %s, %s", old.ID, r.Tag(), fmt.Sprintf(format, args...)))
+		}
+		now := model.FindSyntax(syntaxes, old.ID)
+		if now == nil {
+			fail("must not be deleted")
+			continue
+		}
+		if old.Namespace != now.Namespace || old.Root != now.Root {
+			fail("its root element must not change")
+		}
+		for _, ov := range old.Versions {
+			if nv := now.Version(ov.ID); nv == nil {
+				fail("version %s must not be deleted", ov.ID)
+			} else if frozenSyntax(ov) != frozenSyntax(*nv) {
+				fail("only URLs of version %s may change; add a new one", ov.ID)
+			}
+		}
+	}
+	return errs
+}
+
+func frozenSyntax(v model.SyntaxVersion) string {
+	v.License.URL, v.Schema = "", slices.Clone(v.Schema)
+	for i := range v.Schema {
+		v.Schema[i].URLs = nil
+	}
+	return string(model.Release{Syntaxes: []model.Syntax{{Versions: []model.SyntaxVersion{v}}}}.Bytes())
 }
 
 // unchanged compares the checks with a release. A check may be gone, a version
