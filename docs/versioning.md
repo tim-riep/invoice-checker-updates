@@ -38,13 +38,19 @@ release is `1.0`.
 - Numbers are never used twice, not even if a release was deleted: the tags of
   the repository count too.
 
+- A new format raises `schemaVersion`. Older majors keep theirs until their
+  maintenance ends, and `minEngine` stays as it was there, because their clients
+  may not know the new format.
+- A new syntax or a new version of one is no new check: the next number.
+
 ## Published versions never change
 
 After its first release, only these may change in a version: URLs, `validTo`,
 `status` and `reason`. If a hash is wrong, the version is withdrawn and a new
-one added. If another version requires it, that one is withdrawn and replaced as
-well. Versions are never deleted. `updates validate` compares with the published
-releases.
+one added. If another version requires it, that one is withdrawn and replaced
+as well. Versions are never deleted. The same holds for the versions of a
+syntax: only their URLs may change, and the root element of a syntax never
+does. `updates validate` compares with the published releases.
 
 ## Interrupted runs
 

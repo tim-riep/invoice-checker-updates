@@ -8,7 +8,7 @@
   requires: the CEN rules of the same release of
   https://github.com/itplr-kosit/validator-configuration-xrechnung.
 -->
-<check xmlns="urn:riep-tech:invoice-checker:updates:1" id="xrechnung" minEngine="1.0">
+<check xmlns="urn:riep-tech:invoice-checker:updates:1" id="xrechnung" minEngine="1.1">
   <name>XRechnung</name>
   <description>Schematron rules of KoSIT for XRechnung, its extension and XRechnung CVD, on top of EN 16931</description>
   <identifier type="CIUS">urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0</identifier>
