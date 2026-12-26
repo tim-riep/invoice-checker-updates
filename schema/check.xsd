@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Format of checks/<id>/check.xml. The types are shared with
-     applications.xsd, syntaxes.xsd and release.xsd. -->
+     applications.xsd, syntaxes.xsd, countries.xsd and release.xsd. -->
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
            xmlns="urn:riep-tech:invoice-checker:updates:1"
            targetNamespace="urn:riep-tech:invoice-checker:updates:1"
-           elementFormDefault="qualified" version="3">
+           elementFormDefault="qualified" version="4">
 
   <xs:element name="check">
     <xs:complexType>
@@ -84,6 +84,8 @@
   <xs:complexType name="SyntaxDefinitionType">
     <xs:sequence>
       <xs:element name="name" type="TextType"/>
+      <!-- Since schemaVersion 4. -->
+      <xs:element name="documentIdentifier" type="DocumentIdentifierType" minOccurs="0"/>
       <xs:element name="version" type="SyntaxVersionType" maxOccurs="unbounded"/>
     </xs:sequence>
     <xs:attribute name="id" type="SyntaxIdType" use="required"/>
@@ -91,6 +93,31 @@
     <!-- Namespace and local name of the root element. -->
     <xs:attribute name="namespace" type="TokenType" use="required"/>
     <xs:attribute name="root" type="xs:NCName" use="required"/>
+  </xs:complexType>
+
+  <!-- Where a document has the value that is compared with the identifiers of the
+       checks: the names of the elements from below the root to it. The prefixes
+       are bound by elements because the signature does not cover namespace
+       declarations that only the value of an attribute uses. -->
+  <xs:complexType name="DocumentIdentifierType">
+    <xs:sequence>
+      <xs:element name="namespace" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:attribute name="prefix" type="xs:NCName" use="required"/>
+          <xs:attribute name="uri" type="TokenType" use="required"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+    <xs:attribute name="path" use="required">
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:pattern value="[\i-[:]][\c-[:]]*:[\i-[:]][\c-[:]]*(/[\i-[:]][\c-[:]]*:[\i-[:]][\c-[:]]*)*"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:assert test="count(distinct-values(*/@prefix)) = count(*)"/>
+    <xs:assert test="every $step in tokenize(@path, '/')
+                     satisfies substring-before($step, ':') = */@prefix"/>
   </xs:complexType>
 
   <xs:complexType name="SyntaxVersionType">
@@ -117,6 +144,46 @@
     <xs:attribute name="path" type="TokenType" use="required"/>
     <xs:attribute name="sha256" type="Sha256Type" use="required"/>
     <xs:attribute name="entry" type="xs:boolean"/>
+  </xs:complexType>
+
+  <!-- What is checked in a country, for the documents of one application. -->
+  <xs:complexType name="CountryType">
+    <xs:sequence>
+      <xs:element name="usage" type="UsageType" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence>
+    <xs:attribute name="code" use="required">
+      <xs:simpleType>
+        <!-- ISO 3166-1 alpha-2. -->
+        <xs:restriction base="xs:string">
+          <xs:pattern value="[A-Z]{2}"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="application" type="ApplicationIdType" use="required"/>
+    <xs:assert test="count(distinct-values(*/@id)) = count(*)"/>
+  </xs:complexType>
+
+  <!-- A list of checks. The one with the id ALWAYS applies to every document of
+       the country and needs no name. -->
+  <xs:complexType name="UsageType">
+    <xs:sequence>
+      <xs:element name="name" type="TextType" minOccurs="0"/>
+      <xs:element name="check" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:attribute name="ref" type="CheckIdType" use="required"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+    <xs:attribute name="id" use="required">
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:maxLength value="64"/>
+          <xs:pattern value="ALWAYS|[a-z][a-z0-9]*(-[a-z0-9]+)*"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:assert test="(@id = 'ALWAYS') = empty(*[local-name() = 'name'])"/>
+    <xs:assert test="count(distinct-values(*/@ref)) = count(*/@ref)"/>
   </xs:complexType>
 
   <!-- Either one file that is downloaded directly, or an archive and the files

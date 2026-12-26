@@ -14,12 +14,17 @@ const (
 	// Namespace is the namespace of check and release documents.
 	Namespace = "urn:riep-tech:invoice-checker:updates:1"
 	// SchemaVersion is the version of the format this code writes.
-	SchemaVersion = 3
+	SchemaVersion = 4
 	// SchemaVersionSyntaxes is the first format that defines the syntaxes.
 	// Majors that began before it keep their format.
 	SchemaVersionSyntaxes = 2
 	// SchemaVersionApplications is the first format with applications.
 	SchemaVersionApplications = 3
+	// SchemaVersionIdentifier is the first format whose syntaxes say where
+	// their documents have the identifier.
+	SchemaVersionIdentifier = 4
+	// SchemaVersionCountries is the first format with countries.
+	SchemaVersionCountries = 4
 	// AssetName is the name of the one asset of a release.
 	AssetName = "invoice-checker-updates.xml"
 
@@ -43,12 +48,27 @@ type Application struct {
 // Syntax says what the id of a syntax stands for: the root element of its
 // documents, and its versions.
 type Syntax struct {
-	ID          string          `xml:"id,attr"`
-	Application string          `xml:"application,attr"` // since format 3
-	Namespace   string          `xml:"namespace,attr"`
-	Root        string          `xml:"root,attr"`
-	Name        string          `xml:"name"`
-	Versions    []SyntaxVersion `xml:"version"`
+	ID                 string              `xml:"id,attr"`
+	Application        string              `xml:"application,attr"` // since format 3
+	Namespace          string              `xml:"namespace,attr"`
+	Root               string              `xml:"root,attr"`
+	Name               string              `xml:"name"`
+	DocumentIdentifier *DocumentIdentifier `xml:"documentIdentifier"` // since format 4
+	Versions           []SyntaxVersion     `xml:"version"`
+}
+
+// DocumentIdentifier is where the documents of a syntax have the value that is
+// compared with the identifiers of the checks. Path is relative to the root
+// element and uses the prefixes of Namespaces.
+type DocumentIdentifier struct {
+	Path       string          `xml:"path,attr"`
+	Namespaces []PrefixBinding `xml:"namespace"`
+}
+
+// PrefixBinding binds a prefix.
+type PrefixBinding struct {
+	Prefix string `xml:"prefix,attr"`
+	URI    string `xml:"uri,attr"`
 }
 
 // SyntaxVersion is a version of a syntax with the files of its official schema.
@@ -75,6 +95,26 @@ func (s Syntax) Version(id string) *SyntaxVersion {
 		}
 	}
 	return nil
+}
+
+// Country says what is checked in a country for the documents of an
+// application.
+type Country struct {
+	Code        string  `xml:"code,attr"` // ISO 3166-1 alpha-2
+	Application string  `xml:"application,attr"`
+	Usages      []Usage `xml:"usage"`
+}
+
+// Usage is a list of checks.
+type Usage struct {
+	ID     string     `xml:"id,attr"` // ALWAYS: for every document of the country
+	Name   string     `xml:"name"`    // empty for ALWAYS
+	Checks []CheckRef `xml:"check"`
+}
+
+// CheckRef names a check in any version.
+type CheckRef struct {
+	Ref string `xml:"ref,attr"`
 }
 
 // Check is one kind of check with all its versions.
@@ -169,6 +209,7 @@ type Release struct {
 	SupportedUntil string        `xml:"supportedUntil,attr"`
 	Applications   []Application `xml:"application"`
 	Syntaxes       []Syntax      `xml:"syntax"`
+	Countries      []Country     `xml:"country"`
 	Checks         []Check       `xml:"check"`
 }
 
@@ -250,6 +291,16 @@ func ParseSyntaxes(doc []byte) ([]Syntax, error) {
 	}
 	err := decode(doc, &s)
 	return s.Syntaxes, err
+}
+
+// ParseCountries reads a countries.xml that is valid against the schema.
+func ParseCountries(doc []byte) ([]Country, error) {
+	var c struct {
+		XMLName   xml.Name  `xml:"urn:riep-tech:invoice-checker:updates:1 countries"`
+		Countries []Country `xml:"country"`
+	}
+	err := decode(doc, &c)
+	return c.Countries, err
 }
 
 // ParseCheck reads a check.xml that is valid against the schema.

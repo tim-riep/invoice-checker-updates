@@ -1,4 +1,4 @@
-// Package catalog reads the checks, syntaxes and applications of the repository.
+// Package catalog reads the checks and definitions of the repository.
 package catalog
 
 import (
@@ -22,6 +22,11 @@ func LoadApplications(file string) ([]model.Application, error) {
 // LoadSyntaxes reads and validates the definitions of the syntaxes.
 func LoadSyntaxes(file string) ([]model.Syntax, error) {
 	return definitions(file, xsd.Syntaxes, model.ParseSyntaxes)
+}
+
+// LoadCountries reads and validates the definitions of the countries.
+func LoadCountries(file string) ([]model.Country, error) {
+	return definitions(file, xsd.Countries, model.ParseCountries)
 }
 
 func definitions[T any](file string, validate func([]byte) error, parse func([]byte) ([]T, error)) ([]T, error) {

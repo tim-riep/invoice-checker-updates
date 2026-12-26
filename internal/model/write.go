@@ -75,6 +75,13 @@ func (r Release) Bytes() []byte {
 	for _, s := range syntaxes {
 		w.syntax(s)
 	}
+	countries := slices.Clone(r.Countries)
+	slices.SortFunc(countries, func(a, b Country) int {
+		return cmp.Or(cmp.Compare(a.Code, b.Code), cmp.Compare(a.Application, b.Application))
+	})
+	for _, c := range countries {
+		w.country(c)
+	}
 	checks := slices.Clone(r.Checks)
 	slices.SortFunc(checks, func(a, b Check) int { return cmp.Compare(a.ID, b.ID) })
 	for _, c := range checks {
@@ -134,6 +141,15 @@ func (w *writer) text(name, value string, attrs ...string) {
 func (w *writer) syntax(s Syntax) {
 	w.open("syntax", "id", s.ID, "application", s.Application, "namespace", s.Namespace, "root", s.Root)
 	w.text("name", collapse(s.Name))
+	if d := s.DocumentIdentifier; d != nil {
+		w.open("documentIdentifier", "path", d.Path)
+		namespaces := slices.Clone(d.Namespaces)
+		slices.SortFunc(namespaces, func(a, b PrefixBinding) int { return cmp.Compare(a.Prefix, b.Prefix) })
+		for _, n := range namespaces {
+			w.empty("namespace", "prefix", n.Prefix, "uri", n.URI)
+		}
+		w.close("documentIdentifier")
+	}
 	versions := slices.Clone(s.Versions)
 	slices.SortFunc(versions, func(a, b SyntaxVersion) int { return cmp.Compare(a.ID, b.ID) })
 	for _, v := range versions {
@@ -151,6 +167,25 @@ func (w *writer) syntax(s Syntax) {
 		w.close("version")
 	}
 	w.close("syntax")
+}
+
+func (w *writer) country(c Country) {
+	w.open("country", "code", c.Code, "application", c.Application)
+	usages := slices.Clone(c.Usages)
+	slices.SortFunc(usages, func(a, b Usage) int { return cmp.Compare(a.ID, b.ID) })
+	for _, u := range usages {
+		w.open("usage", "id", u.ID)
+		if u.Name != "" {
+			w.text("name", collapse(u.Name))
+		}
+		refs := slices.Clone(u.Checks)
+		slices.SortFunc(refs, func(a, b CheckRef) int { return cmp.Compare(a.Ref, b.Ref) })
+		for _, r := range refs {
+			w.empty("check", "ref", r.Ref)
+		}
+		w.close("usage")
+	}
+	w.close("country")
 }
 
 func (w *writer) check(c Check) {

@@ -22,6 +22,9 @@ var (
 	syntaxes = sync.OnceValues(func() (*engine.Schema, error) {
 		return compile(schema.Syntaxes, schema.Check)
 	})
+	countries = sync.OnceValues(func() (*engine.Schema, error) {
+		return compile(schema.Countries, schema.Check)
+	})
 	release = sync.OnceValues(func() (*engine.Schema, error) {
 		return compile(schema.Release, schema.Check)
 	})
@@ -35,6 +38,9 @@ func Applications(doc []byte) error { return validate(applications, doc) }
 
 // Syntaxes validates a syntaxes.xml.
 func Syntaxes(doc []byte) error { return validate(syntaxes, doc) }
+
+// Countries validates a countries.xml.
+func Countries(doc []byte) error { return validate(countries, doc) }
 
 // Release validates a release file, with or without its signature.
 func Release(doc []byte) error { return validate(release, doc) }

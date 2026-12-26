@@ -18,6 +18,11 @@ var Applications string
 //go:embed syntaxes.xsd
 var Syntaxes string
 
+// Countries is countries.xsd. It includes check.xsd.
+//
+//go:embed countries.xsd
+var Countries string
+
 // Release is release.xsd. It includes check.xsd.
 //
 //go:embed release.xsd

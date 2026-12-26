@@ -28,6 +28,7 @@ type Published struct {
 type Input struct {
 	Applications []model.Application
 	Syntaxes     []model.Syntax
+	Countries    []model.Country
 	Checks       []model.Check
 	// Published holds at least the latest release of every major, and its .0
 	// where there is a later one.
@@ -59,6 +60,7 @@ func Plan(in Input) ([]Planned, error) {
 		SchemaVersion: model.SchemaVersion,
 		Applications:  in.Applications,
 		Syntaxes:      in.Syntaxes,
+		Countries:     in.Countries,
 		Issued:        now.Format(model.TimeLayout),
 		Commit:        in.Commit,
 	}
@@ -111,6 +113,7 @@ func Plan(in Input) ([]Planned, error) {
 		if r.Checks, err = content(in.Checks, last.Release); err != nil {
 			return nil, fmt.Errorf("major %d: %w", major, err)
 		}
+		r.Countries = countries(in.Countries, r.Checks)
 		if last.SchemaVersion < model.SchemaVersion {
 			r = inFormatOf(last.Release, r)
 		}
@@ -224,9 +227,17 @@ func inFormatOf(last, r model.Release) model.Release {
 	if r.SchemaVersion < model.SchemaVersionSyntaxes {
 		r.Syntaxes = nil
 	}
+	if r.SchemaVersion < model.SchemaVersionCountries {
+		r.Countries = nil
+	}
+	r.Syntaxes = slices.Clone(r.Syntaxes)
+	if r.SchemaVersion < model.SchemaVersionIdentifier {
+		for i := range r.Syntaxes {
+			r.Syntaxes[i].DocumentIdentifier = nil
+		}
+	}
 	if r.SchemaVersion < model.SchemaVersionApplications {
 		r.Applications = nil
-		r.Syntaxes = slices.Clone(r.Syntaxes)
 		for i := range r.Syntaxes {
 			r.Syntaxes[i].Application = ""
 		}
@@ -308,6 +319,26 @@ func content(checks []model.Check, last model.Release) ([]model.Check, error) {
 	return out, nil
 }
 
+// countries leaves out what a major does not have: checks its platforms have not
+// confirmed, and usages without any other.
+func countries(all []model.Country, checks []model.Check) []model.Country {
+	all = slices.Clone(all)
+	for i, c := range all {
+		var usages []model.Usage
+		for _, u := range c.Usages {
+			u.Checks = slices.DeleteFunc(slices.Clone(u.Checks), func(r model.CheckRef) bool {
+				check := model.Find(checks, r.Ref)
+				return check == nil || check.Internal
+			})
+			if len(u.Checks) > 0 {
+				usages = append(usages, u)
+			}
+		}
+		all[i].Usages = usages
+	}
+	return all
+}
+
 // changes lists what differs between two releases of a major. It is empty
 // exactly if they have the same content.
 func changes(old, now model.Release) (reasons []string) {
@@ -318,7 +349,7 @@ func changes(old, now model.Release) (reasons []string) {
 		reasons = append(reasons, "supported until "+now.SupportedUntil)
 	}
 	if !sameDefinitions(old, now) {
-		reasons = append(reasons, "applications or syntaxes changed")
+		reasons = append(reasons, "applications, syntaxes or countries changed")
 	}
 	for _, c := range now.Checks {
 		before := old.Check(c.ID)
@@ -353,8 +384,8 @@ func changes(old, now model.Release) (reasons []string) {
 }
 
 func sameDefinitions(a, b model.Release) bool {
-	return model.SameContent(model.Release{Applications: a.Applications, Syntaxes: a.Syntaxes},
-		model.Release{Applications: b.Applications, Syntaxes: b.Syntaxes})
+	return model.SameContent(model.Release{Applications: a.Applications, Syntaxes: a.Syntaxes, Countries: a.Countries},
+		model.Release{Applications: b.Applications, Syntaxes: b.Syntaxes, Countries: b.Countries})
 }
 
 func sameCheck(a, b model.Check) bool {

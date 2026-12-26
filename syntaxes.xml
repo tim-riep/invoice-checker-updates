@@ -1,10 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- What the ids in the attribute syntax of an artifact stand for: the root
-     element of the invoice, and the versions of the syntax with their official
+     element of the invoice, where it has its identifier, and the versions of the syntax with their official
      schemas. -->
 <syntaxes xmlns="urn:riep-tech:invoice-checker:updates:1">
   <syntax id="cii" application="invoice" namespace="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100" root="CrossIndustryInvoice">
     <name>UN/CEFACT Cross Industry Invoice</name>
+    <documentIdentifier path="rsm:ExchangedDocumentContext/ram:GuidelineSpecifiedDocumentContextParameter/ram:ID">
+      <namespace prefix="ram" uri="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100"/>
+      <namespace prefix="rsm" uri="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100"/>
+    </documentIdentifier>
     <!-- The SCRDM subset of UN/CEFACT with uncoupled code lists. unece.org
          refuses programs, so the links lead to the copy of CEN/TC 434, whose
          README names the original:
@@ -30,6 +34,9 @@
   </syntax>
   <syntax id="ubl-creditnote" application="invoice" namespace="urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2" root="CreditNote">
     <name>UBL Credit Note</name>
+    <documentIdentifier path="cbc:CustomizationID">
+      <namespace prefix="cbc" uri="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"/>
+    </documentIdentifier>
     <!-- The normative schemas of the OASIS Standard of 4 November 2013; the
          licence is in the section "Notices" of the standard. -->
     <version id="2.1">
@@ -82,6 +89,9 @@
   </syntax>
   <syntax id="ubl-invoice" application="invoice" namespace="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2" root="Invoice">
     <name>UBL Invoice</name>
+    <documentIdentifier path="cbc:CustomizationID">
+      <namespace prefix="cbc" uri="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"/>
+    </documentIdentifier>
     <!-- The normative schemas of the OASIS Standard of 4 November 2013; the
          licence is in the section "Notices" of the standard. -->
     <version id="2.1">

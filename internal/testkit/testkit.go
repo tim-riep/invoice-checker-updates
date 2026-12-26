@@ -89,6 +89,7 @@ func Syntax(id string) model.Syntax {
 		return model.SchemaFile{Path: path, SHA256: strings.Repeat("a", 64), Entry: entry, URLs: []string{"https://example.com/" + id + "/" + path}}
 	}
 	return model.Syntax{ID: id, Application: "invoice", Namespace: "urn:" + id, Root: "Invoice", Name: id,
+		DocumentIdentifier: &model.DocumentIdentifier{Path: "x:Context/x:ID", Namespaces: []model.PrefixBinding{{Prefix: "x", URI: "urn:x"}}},
 		Versions: []model.SyntaxVersion{{ID: "1", Schema: []model.SchemaFile{file("common/b.xsd", false), file("main/a.xsd", true)},
 			License: model.License{URL: "https://example.com/license"}}}}
 }
@@ -99,6 +100,8 @@ func Release(major, number int, issued time.Time) model.Release {
 		Issued: issued.Format(model.TimeLayout), Commit: Commit,
 		Applications: []model.Application{Application()},
 		Syntaxes:     []model.Syntax{Syntax("cii")},
+		Countries: []model.Country{{Code: "DE", Application: "invoice", Usages: []model.Usage{
+			{ID: "ALWAYS", Checks: []model.CheckRef{{Ref: "a"}}}, {ID: "x", Name: "X", Checks: []model.CheckRef{{Ref: "a"}}}}}},
 		Checks: []model.Check{{ID: "a", Application: "invoice", MinEngine: "1.0", Name: "A & Ä", Description: "Test",
 			Identifiers: []model.Identifier{{Type: "CORE", Value: "urn:a"}},
 			Versions: []model.Version{{ID: "1", Published: "2026-01-01", ValidFrom: "2026-01-01", Status: model.Active,

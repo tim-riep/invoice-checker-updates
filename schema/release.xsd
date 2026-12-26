@@ -4,7 +4,7 @@
            xmlns="urn:riep-tech:invoice-checker:updates:1"
            xmlns:u="urn:riep-tech:invoice-checker:updates:1"
            targetNamespace="urn:riep-tech:invoice-checker:updates:1"
-           elementFormDefault="qualified" version="3">
+           elementFormDefault="qualified" version="4">
 
   <xs:include schemaLocation="check.xsd"/>
 
@@ -15,6 +15,8 @@
         <xs:element name="application" type="ApplicationType" minOccurs="0" maxOccurs="unbounded"/>
         <!-- Since schemaVersion 2. -->
         <xs:element name="syntax" type="SyntaxDefinitionType" minOccurs="0" maxOccurs="unbounded"/>
+        <!-- Since schemaVersion 4. -->
+        <xs:element name="country" type="CountryType" minOccurs="0" maxOccurs="unbounded"/>
         <xs:element name="check" type="ReleasedCheckType" maxOccurs="unbounded"/>
         <!-- The enveloped signature. It is checked before this schema, which
              sees the signed content without it. -->
@@ -47,6 +49,19 @@
                        then empty((u:syntax, u:check)/@application)
                        else every $x in (u:syntax, u:check)
                             satisfies string($x/@application) = u:application/string(@id)"/>
+      <!-- Since schemaVersion 4 every syntax says where its documents have their
+           identifier. -->
+      <xs:assert test="every $s in u:syntax
+                       satisfies exists($s/u:documentIdentifier) = (@schemaVersion &gt;= 4)"/>
+      <xs:assert test="@schemaVersion &gt;= 4 or empty(u:country)"/>
+      <!-- A country belongs to an application that is defined, and names only
+           checks of that application that a client may offer. -->
+      <xs:assert test="every $c in u:country
+                       satisfies string($c/@application) = u:application/string(@id)"/>
+      <xs:assert test="every $c in u:country, $r in $c/u:usage/u:check
+                       satisfies string($c/@application) =
+                                 u:check[string(@id) = string($r/@ref)]
+                                        [not(@internal = true())]/string(@application)"/>
       <!-- Every syntax in use is defined, in the application of the check.
            Before schemaVersion 2 there were three, without a definition. -->
       <xs:assert test="every $c in u:check,
@@ -64,6 +79,11 @@
     <xs:unique name="SyntaxId">
       <xs:selector xpath="u:syntax"/>
       <xs:field xpath="@id"/>
+    </xs:unique>
+    <xs:unique name="CountryCode">
+      <xs:selector xpath="u:country"/>
+      <xs:field xpath="@code"/>
+      <xs:field xpath="@application"/>
     </xs:unique>
   </xs:element>
 

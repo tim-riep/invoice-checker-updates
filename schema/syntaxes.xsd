@@ -4,7 +4,7 @@
            xmlns="urn:riep-tech:invoice-checker:updates:1"
            xmlns:u="urn:riep-tech:invoice-checker:updates:1"
            targetNamespace="urn:riep-tech:invoice-checker:updates:1"
-           elementFormDefault="qualified" version="3">
+           elementFormDefault="qualified" version="4">
 
   <xs:include schemaLocation="check.xsd"/>
 
@@ -15,6 +15,8 @@
       </xs:sequence>
       <!-- Only releases before schemaVersion 3 go without. -->
       <xs:assert test="every $s in u:syntax satisfies exists($s/@application)"/>
+      <!-- Only releases before schemaVersion 4 go without. -->
+      <xs:assert test="every $s in u:syntax satisfies exists($s/u:documentIdentifier)"/>
     </xs:complexType>
     <xs:unique name="SyntaxId">
       <xs:selector xpath="u:syntax"/>

@@ -16,11 +16,12 @@ import (
 )
 
 // Validate checks the checks of the repository against each other and against
-// the published releases, and that every application and syntax
-// they use is defined.
-func Validate(applications []model.Application, syntaxes []model.Syntax, checks []model.Check, published []model.Release) error {
+// the published releases, and that every application, syntax and check in use is
+// defined.
+func Validate(applications []model.Application, syntaxes []model.Syntax, countries []model.Country, checks []model.Check, published []model.Release) error {
 	errs := validateApplications(applications, syntaxes, checks)
 	errs = append(errs, validateSyntaxes(syntaxes)...)
+	errs = append(errs, validateCountries(applications, countries, checks)...)
 	seen := map[string]bool{}
 	for _, c := range checks {
 		if seen[c.ID] {
@@ -75,6 +76,26 @@ func validateApplications(applications []model.Application, syntaxes []model.Syn
 			for _, r := range v.Requires {
 				if dep := model.Find(checks, r.Check); dep != nil && dep.Application != c.Application {
 					fail("%s %s: requires %s of application %s, not %s", c.ID, v.ID, r.Check, dep.Application, c.Application)
+				}
+			}
+		}
+	}
+	return errs
+}
+
+// validateCountries checks that countries name only what is defined and stay
+// within their application. The schema finds what is there twice.
+func validateCountries(applications []model.Application, countries []model.Country, checks []model.Check) (errs []error) {
+	for _, c := range countries {
+		if model.FindApplication(applications, c.Application) == nil {
+			errs = append(errs, fmt.Errorf("country %s: application %q is not defined", c.Code, c.Application))
+		}
+		for _, u := range c.Usages {
+			for _, r := range u.Checks {
+				if check := model.Find(checks, r.Ref); check == nil {
+					errs = append(errs, fmt.Errorf("country %s, usage %s: check %s does not exist", c.Code, u.ID, r.Ref))
+				} else if check.Application != c.Application {
+					errs = append(errs, fmt.Errorf("country %s, usage %s: check %s belongs to application %s, not %s", c.Code, u.ID, r.Ref, check.Application, c.Application))
 				}
 			}
 		}
@@ -366,6 +387,9 @@ func unchangedSyntaxes(syntaxes []model.Syntax, r model.Release) (errs []error) 
 		if old.Namespace != now.Namespace || old.Root != now.Root {
 			fail("its root element must not change")
 		}
+		if old.DocumentIdentifier != nil && identifierPlace(old) != identifierPlace(*now) {
+			fail("the place of its identifier must not change")
+		}
 		for _, ov := range old.Versions {
 			if nv := now.Version(ov.ID); nv == nil {
 				fail("version %s must not be deleted", ov.ID)
@@ -381,6 +405,24 @@ func unchangedSyntaxes(syntaxes []model.Syntax, r model.Release) (errs []error) 
 // has applications.
 func moved(r model.Release, old, now string) bool {
 	return r.SchemaVersion >= model.SchemaVersionApplications && old != now
+}
+
+// identifierPlace is the path to the identifier with the namespaces in place of
+// the prefixes, which may change.
+func identifierPlace(s model.Syntax) string {
+	if s.DocumentIdentifier == nil {
+		return ""
+	}
+	uris := map[string]string{}
+	for _, n := range s.DocumentIdentifier.Namespaces {
+		uris[n.Prefix] = n.URI
+	}
+	var steps []string
+	for step := range strings.SplitSeq(s.DocumentIdentifier.Path, "/") {
+		prefix, name, _ := strings.Cut(step, ":")
+		steps = append(steps, "{"+uris[prefix]+"}"+name)
+	}
+	return strings.Join(steps, "/")
 }
 
 func frozenSyntax(v model.SyntaxVersion) string {
