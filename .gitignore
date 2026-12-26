@@ -1,0 +1,9 @@
+/out/
+/signed/
+/releases/
+/updates
+/pki
+# Private keys never belong here.
+*.key
+*.p12
+*.pfx
