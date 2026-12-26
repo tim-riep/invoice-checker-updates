@@ -1,0 +1,114 @@
+name: make release
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Only show what would be released
+        type: boolean
+        default: true
+      resign:
+        description: Release every maintained major again, after a certificate was revoked
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One run at a time; a running release is never cut off by the next.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      count: ${{ steps.build.outputs.count }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: go test ./...
+      - run: go build -o "$RUNNER_TEMP/updates" ./cmd/updates
+      # Everything that reads the releases verifies them first.
+      - name: Published releases
+        run: '"$RUNNER_TEMP/updates" pull --repo "$GITHUB_REPOSITORY"'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - run: '"$RUNNER_TEMP/updates" validate'
+      - run: '"$RUNNER_TEMP/updates" fetch-check'
+      - name: Plan and build
+        id: build
+        run: |
+          set -o pipefail
+          "$RUNNER_TEMP/updates" build --out out --commit "$GITHUB_SHA" "--resign=$RESIGN" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "count=$(find out -name '*.xml' | wc -l)" >> "$GITHUB_OUTPUT"
+        env:
+          RESIGN: ${{ inputs.resign }}
+      - if: steps.build.outputs.count != '0'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned
+          path: out
+          if-no-files-found: error
+
+  # The only job that sees the key. The environment asks for approval.
+  sign:
+    needs: build
+    if: ${{ !inputs.dry_run && needs.build.outputs.count != '0' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go build -o "$RUNNER_TEMP/updates" ./cmd/updates
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unsigned
+          path: out
+      - name: Sign and verify
+        run: '"$RUNNER_TEMP/updates" sign --in out --out signed'
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          SIGNING_CERT_CHAIN: ${{ secrets.SIGNING_CERT_CHAIN }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed
+          path: signed
+          if-no-files-found: error
+
+  publish:
+    needs: sign
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go build -o "$RUNNER_TEMP/updates" ./cmd/updates
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signed
+          path: signed
+      # Verifies again, makes all drafts, then publishes them.
+      - run: '"$RUNNER_TEMP/updates" publish --in signed --repo "$GITHUB_REPOSITORY"'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

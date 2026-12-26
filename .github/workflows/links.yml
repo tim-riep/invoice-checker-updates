@@ -1,0 +1,57 @@
+name: links
+
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: links
+
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: go build -o "$RUNNER_TEMP/updates" ./cmd/updates
+      - name: Check links, hashes and certificates
+        id: check
+        run: |
+          failed=0
+          "$RUNNER_TEMP/updates" fetch-check > links.txt 2>&1 || failed=1
+          "$RUNNER_TEMP/updates" expiry > expiry.txt 2>&1 || failed=1
+          cat links.txt expiry.txt
+          echo "failed=$failed" >> "$GITHUB_OUTPUT"
+      - name: Report in one issue
+        if: steps.check.outputs.failed == '1'
+        run: |
+          title="Links or certificates need attention"
+          {
+            echo "The nightly check failed: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo '```'
+            { grep -v ' ok$' links.txt || true; cat expiry.txt; } | head -c 50000
+            echo '```'
+          } > body.md
+          number=$(gh issue list --state open --author "app/github-actions" --limit 100 --json number,title \
+            --jq "map(select(.title == \"$title\")) | .[0].number // empty")
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --body-file body.md
+          else
+            gh issue create --title "$title" --body-file body.md
+          fi
+          exit 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

@@ -1,0 +1,42 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Vet
+        run: go vet ./...
+      - name: Test
+        run: go test ./...
+      - name: Known vulnerabilities
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+      - name: Build
+        run: go build -o "$RUNNER_TEMP/updates" ./cmd/updates
+      - name: Published releases
+        run: '"$RUNNER_TEMP/updates" pull --repo "$GITHUB_REPOSITORY"'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Validate
+        run: '"$RUNNER_TEMP/updates" validate'
+      - name: Check links and hashes
+        run: '"$RUNNER_TEMP/updates" fetch-check'
+      - name: Plan
+        run: |
+          set -o pipefail
+          echo "## Releases after the merge" >> "$GITHUB_STEP_SUMMARY"
+          "$RUNNER_TEMP/updates" plan | tee -a "$GITHUB_STEP_SUMMARY"
