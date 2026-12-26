@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Format of checks/<id>/check.xml. The types are shared with release.xsd. -->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns="urn:riep-tech:invoice-checker:updates:1"
+           targetNamespace="urn:riep-tech:invoice-checker:updates:1"
+           elementFormDefault="qualified" version="1">
+
+  <xs:element name="check" type="CheckType"/>
+
+  <xs:complexType name="CheckType">
+    <xs:sequence>
+      <xs:element name="name" type="TextType"/>
+      <xs:element name="description" type="TextType"/>
+      <!-- Identifiers here apply to every version, in addition to its own. -->
+      <xs:element name="identifier" type="IdentifierType" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="version" type="VersionType" maxOccurs="unbounded"/>
+    </xs:sequence>
+    <xs:attribute name="id" type="CheckIdType" use="required"/>
+    <xs:attribute name="minEngine" type="EngineVersionType" use="required"/>
+  </xs:complexType>
+
+  <xs:complexType name="VersionType">
+    <xs:sequence>
+      <xs:element name="reason" type="TextType" minOccurs="0"/>
+      <xs:element name="identifier" type="IdentifierType" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="requires" type="RequiresType" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="artifact" type="ArtifactType" maxOccurs="unbounded"/>
+      <xs:element name="license" type="LicenseType"/>
+    </xs:sequence>
+    <xs:attribute name="id" type="VersionIdType" use="required"/>
+    <xs:attribute name="published" type="DateType" use="required"/>
+    <xs:attribute name="validFrom" type="DateType" use="required"/>
+    <xs:attribute name="validTo" type="DateType"/>
+    <xs:attribute name="status" type="StatusType" use="required"/>
+    <xs:assert test="(@status = 'withdrawn') = exists(*[local-name() = 'reason'])"/>
+  </xs:complexType>
+
+  <xs:complexType name="IdentifierType">
+    <xs:annotation>
+      <xs:documentation>The exact value of BT-24, compared character by character.</xs:documentation>
+    </xs:annotation>
+    <xs:simpleContent>
+      <xs:extension base="TokenType">
+        <xs:attribute name="type" use="required">
+          <xs:simpleType>
+            <xs:restriction base="xs:string">
+              <xs:enumeration value="CORE"/>
+              <xs:enumeration value="CIUS"/>
+              <xs:enumeration value="EXTENSION"/>
+            </xs:restriction>
+          </xs:simpleType>
+        </xs:attribute>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <xs:complexType name="RequiresType">
+    <xs:attribute name="check" type="CheckIdType" use="required"/>
+    <xs:attribute name="version" type="VersionIdType" use="required"/>
+  </xs:complexType>
+
+  <!-- Either one file that is downloaded directly, or an archive and the files
+       needed from it, exactly one of them the entry. -->
+  <xs:complexType name="ArtifactType">
+    <xs:choice>
+      <xs:element name="download" type="DownloadType"/>
+      <xs:sequence>
+        <xs:element name="archive" type="DownloadType"/>
+        <xs:element name="file" type="FileType" maxOccurs="unbounded"/>
+      </xs:sequence>
+    </xs:choice>
+    <xs:attribute name="type" use="required">
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="xsd"/>
+          <xs:enumeration value="sch"/>
+          <xs:enumeration value="xslt"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="syntax" type="SyntaxListType" use="required"/>
+    <xs:attribute name="order" type="xs:positiveInteger" use="required"/>
+  </xs:complexType>
+
+  <xs:complexType name="DownloadType">
+    <xs:sequence>
+      <xs:element name="url" type="UrlType" maxOccurs="unbounded"/>
+    </xs:sequence>
+    <xs:attribute name="sha256" type="Sha256Type" use="required"/>
+  </xs:complexType>
+
+  <xs:complexType name="FileType">
+    <xs:attribute name="path" type="TokenType" use="required"/>
+    <xs:attribute name="sha256" type="Sha256Type" use="required"/>
+    <xs:attribute name="entry" type="xs:boolean"/>
+  </xs:complexType>
+
+  <xs:complexType name="LicenseType">
+    <xs:attribute name="spdx" type="TokenType"/>
+    <xs:attribute name="url" type="UrlType" use="required"/>
+  </xs:complexType>
+
+  <xs:simpleType name="SyntaxListType">
+    <xs:restriction>
+      <xs:simpleType>
+        <xs:list itemType="SyntaxType"/>
+      </xs:simpleType>
+      <xs:minLength value="1"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="SyntaxType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="ubl-invoice"/>
+      <xs:enumeration value="ubl-creditnote"/>
+      <xs:enumeration value="cii"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="StatusType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="active"/>
+      <xs:enumeration value="withdrawn"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="CheckIdType">
+    <xs:restriction base="xs:string">
+      <xs:maxLength value="64"/>
+      <xs:pattern value="[a-z][a-z0-9]*(-[a-z0-9]+)*"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="VersionIdType">
+    <xs:restriction base="xs:string">
+      <xs:maxLength value="64"/>
+      <xs:pattern value="[0-9A-Za-z]+([.\-][0-9A-Za-z]+)*"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="EngineVersionType">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*))?"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="Sha256Type">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="[0-9a-f]{64}"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <!-- A date without a time zone. -->
+  <xs:simpleType name="DateType">
+    <xs:restriction base="xs:date">
+      <xs:pattern value="[0-9]{4}-[0-9]{2}-[0-9]{2}"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="UrlType">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="https://[!-~]+"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <!-- Printable characters without spaces around them. -->
+  <xs:simpleType name="TokenType">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="[!-~]([ -~]*[!-~])?"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="TextType">
+    <xs:restriction base="xs:token">
+      <xs:minLength value="1"/>
+    </xs:restriction>
+  </xs:simpleType>
+</xs:schema>

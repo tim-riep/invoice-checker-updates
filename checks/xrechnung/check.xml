@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The version is that of the Schematron of KoSIT.
+  published: date in its CHANGELOG.md.
+  validFrom: "gültig ab" of the bundle with this Schematron on
+  https://xeinkauf.de/xrechnung/versionen-und-bundles/. There is no bundle and
+  so no date for 2.5.0, which is left out.
+  requires: the CEN rules of the same release of
+  https://github.com/itplr-kosit/validator-configuration-xrechnung.
+-->
+<check xmlns="urn:riep-tech:invoice-checker:updates:1" id="xrechnung" minEngine="1.0">
+  <name>XRechnung</name>
+  <description>Schematron rules of KoSIT for XRechnung, its extension and XRechnung CVD, on top of EN 16931</description>
+  <identifier type="CIUS">urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0</identifier>
+  <identifier type="EXTENSION">urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0#conformant#urn:xeinkauf.de:kosit:extension:xrechnung_3.0</identifier>
+  <version id="2.1.0" published="2024-06-20" validFrom="2024-07-02" status="active">
+    <requires check="en16931" version="1.3.12"/>
+    <artifact type="xslt" syntax="ubl-invoice ubl-creditnote" order="1">
+      <archive sha256="fab8cf31715065f3809112204ed9a7e52b2a12b15547798305c0fe6fdec145f1">
+        <url>https://github.com/itplr-kosit/xrechnung-schematron/releases/download/release-2.1.0/xrechnung-3.0.2-schematron-2.1.0.zip</url>
+      </archive>
+      <file path="schematron/ubl/XRechnung-UBL-validation.xsl" sha256="06a62fd99e27943a7c1ed26cdddc0bfc2de12483317a030b94da36a41b347117" entry="true"/>
+    </artifact>
+    <artifact type="xslt" syntax="cii" order="1">
+      <archive sha256="fab8cf31715065f3809112204ed9a7e52b2a12b15547798305c0fe6fdec145f1">
+        <url>https://github.com/itplr-kosit/xrechnung-schematron/releases/download/release-2.1.0/xrechnung-3.0.2-schematron-2.1.0.zip</url>
+      </archive>
+      <file path="schematron/cii/XRechnung-CII-validation.xsl" sha256="a6fe22ecdb3becc43284f1d438fb33d75d314004f438c948aca636b93ecfe62c" entry="true"/>
+    </artifact>
+    <license spdx="Apache-2.0" url="https://raw.githubusercontent.com/itplr-kosit/xrechnung-schematron/bf0d39e33892a0c7b3c19c667d190aa119b99d29/LICENSE"/>
+  </version>
+  <version id="2.2.0" published="2024-10-31" validFrom="2024-11-20" status="active">
+    <requires check="en16931" version="1.3.12"/>
+    <artifact type="xslt" syntax="ubl-invoice ubl-creditnote" order="1">
+      <archive sha256="5399258bbbbc66f4e1682248b22c4d6b2f827ece1504d67d14d845299f41dbb0">
+        <url>https://github.com/itplr-kosit/xrechnung-schematron/releases/download/release-2.2.0/xrechnung-3.0.2-schematron-2.2.0.zip</url>
+      </archive>
+      <file path="schematron/ubl/XRechnung-UBL-validation.xsl" sha256="b58f05150e5fbd1076dacd15871cde325357bc6c7c9c3d8648dc60d71609e3b9" entry="true"/>
+    </artifact>
+    <artifact type="xslt" syntax="cii" order="1">
+      <archive sha256="5399258bbbbc66f4e1682248b22c4d6b2f827ece1504d67d14d845299f41dbb0">
+        <url>https://github.com/itplr-kosit/xrechnung-schematron/releases/download/release-2.2.0/xrechnung-3.0.2-schematron-2.2.0.zip</url>
+      </archive>
+      <file path="schematron/cii/XRechnung-CII-validation.xsl" sha256="1974826a5f08a8cb331352f0e972b081820452e6ececc1b41cbe5924b1ea1e66" entry="true"/>
+    </artifact>
+    <license spdx="Apache-2.0" url="https://raw.githubusercontent.com/itplr-kosit/xrechnung-schematron/b6d89300d730fc5f171ccef0ae01bbff4418357f/LICENSE"/>
+  </version>
+  <version id="2.3.0" published="2025-03-21" validFrom="2025-03-21" status="active">
+    <requires check="en16931" version="1.3.13"/>
+    <artifact type="xslt" syntax="ubl-invoice ubl-creditnote" order="1">
+      <archive sha256="18185091e820a47a8d4ff5b9e40b7c602d3b71d211b02c4f9f470eb691cac15f">
+        <url>https://github.com/itplr-kosit/xrechnung-schematron/releases/download/release-2.3.0/xrechnung-3.0.2-schematron-2.3.0.zip</url>
+      </archive>
+      <file path="schematron/ubl/XRechnung-UBL-validation.xsl" sha256="abf0ce3d4f1fcf79c35648e27c03ff8e2c9589f8e4d4f9b4125adf3ba889d62e" entry="true"/>
+    </artifact>
+    <artifact type="xslt" syntax="cii" order="1">
+      <archive sha256="18185091e820a47a8d4ff5b9e40b7c602d3b71d211b02c4f9f470eb691cac15f">
+        <url>https://github.com/itplr-kosit/xrechnung-schematron/releases/download/release-2.3.0/xrechnung-3.0.2-schematron-2.3.0.zip</url>
+      </archive>
+      <file path="schematron/cii/XRechnung-CII-validation.xsl" sha256="28e199d1ab01bf0ad1131e2523536a226bfa65600e50060b0e530ed6bff46993" entry="true"/>
+    </artifact>
+    <license spdx="Apache-2.0" url="https://raw.githubusercontent.com/itplr-kosit/xrechnung-schematron/cdda5ef42954752b3b387a1f099fdaf3dccf36ae/LICENSE"/>
+  </version>
+  <version id="2.4.0" published="2025-07-10" validFrom="2025-07-10" status="active">
+    <identifier type="CIUS">urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0#compliant#urn:xeinkauf.de:kosit:xrechnung:cvd_0.9</identifier>
+    <requires check="en16931" version="1.3.14.2"/>
+    <artifact type="xslt" syntax="ubl-invoice ubl-creditnote" order="1">
+      <archive sha256="01e25becfdb0daf883b0f975463295996cab6d52f2c18c9c35fafd116ec37a3d">
+        <url>https://github.com/itplr-kosit/xrechnung-schematron/releases/download/release-2.4.0/xrechnung-3.0.2-schematron-2.4.0.zip</url>
+      </archive>
+      <file path="schematron/ubl/XRechnung-UBL-validation.xsl" sha256="a522438e36e3e1b67c1bc919484f464de633d87f78cfb810a9543a380889ae9f" entry="true"/>
+    </artifact>
+    <artifact type="xslt" syntax="cii" order="1">
+      <archive sha256="01e25becfdb0daf883b0f975463295996cab6d52f2c18c9c35fafd116ec37a3d">
+        <url>https://github.com/itplr-kosit/xrechnung-schematron/releases/download/release-2.4.0/xrechnung-3.0.2-schematron-2.4.0.zip</url>
+      </archive>
+      <file path="schematron/cii/XRechnung-CII-validation.xsl" sha256="19741120ef1806445039ed8f9565311e1707b2e97517f101b1cc43a9e3d1b83a" entry="true"/>
+    </artifact>
+    <license spdx="Apache-2.0" url="https://raw.githubusercontent.com/itplr-kosit/xrechnung-schematron/d846db09d2c8f7b401e268319a8d22d94cc9531a/LICENSE"/>
+  </version>
+  <version id="2.6.0" published="2026-08-31" validFrom="2026-08-31" status="active">
+    <identifier type="CIUS">urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0#compliant#urn:xeinkauf.de:kosit:xrechnung:cvd_0.9</identifier>
+    <requires check="en16931" version="1.3.16"/>
+    <artifact type="xslt" syntax="ubl-invoice ubl-creditnote" order="1">
+      <archive sha256="ca5e07afd04e72cd283d581590ffff3a15f4aac9d2f40c993345d78e67ea22b4">
+        <url>https://github.com/itplr-kosit/xrechnung-schematron/releases/download/v2.6.0/xrechnung-3.0.2-schematron-2.6.0.zip</url>
+      </archive>
+      <file path="schematron/ubl/XRechnung-UBL-validation.xsl" sha256="aa7d495e02990d88a9dc91b5eceb3349f7ee5565241d93ef99e90e1760fdd70f" entry="true"/>
+    </artifact>
+    <artifact type="xslt" syntax="cii" order="1">
+      <archive sha256="ca5e07afd04e72cd283d581590ffff3a15f4aac9d2f40c993345d78e67ea22b4">
+        <url>https://github.com/itplr-kosit/xrechnung-schematron/releases/download/v2.6.0/xrechnung-3.0.2-schematron-2.6.0.zip</url>
+      </archive>
+      <file path="schematron/cii/XRechnung-CII-validation.xsl" sha256="30e64d8bddf0bebded89e2bedab0b4856f0c4f1e852bd303e1957a7d627c0e6c" entry="true"/>
+    </artifact>
+    <license spdx="Apache-2.0" url="https://raw.githubusercontent.com/itplr-kosit/xrechnung-schematron/217c6cbf8ac9a99d780cefb4f044b2c2778d4744/LICENSE"/>
+  </version>
+</check>

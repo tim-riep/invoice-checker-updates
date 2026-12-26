@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  published: day of the release on GitHub.
+  validFrom: "Registry of supporting artefacts to implement EN16931" of the
+  European Commission. It lists 1.3.14 but not its hotfix 1.3.14.2, which
+  takes over the date of 1.3.14.
+-->
+<check xmlns="urn:riep-tech:invoice-checker:updates:1" id="en16931" minEngine="1.0">
+  <name>EN 16931</name>
+  <description>Validation artefacts of CEN/TC 434 for the core invoice of EN 16931 in UBL and CII</description>
+  <identifier type="CORE">urn:cen.eu:en16931:2017</identifier>
+  <version id="1.3.12" published="2024-04-10" validFrom="2024-05-15" status="active">
+    <artifact type="xslt" syntax="ubl-invoice ubl-creditnote" order="1">
+      <archive sha256="701ec4e57eca3ff4910780c4280988a98b6fb905bbebd06bfcd8d133f6473f1a">
+        <url>https://github.com/ConnectingEurope/eInvoicing-EN16931/releases/download/validation-1.3.12/en16931-ubl-1.3.12.zip</url>
+      </archive>
+      <file path="en16931-ubl-1.3.12/xslt/EN16931-UBL-validation.xslt" sha256="893b3e1568e37ec204170007ccbece4a764ba9503035395483bfc302d11f73a6" entry="true"/>
+    </artifact>
+    <artifact type="xslt" syntax="cii" order="1">
+      <archive sha256="3546f4253cd0c0cdc8bd35cd6c4d1037759b3c808d2c3fc8b0e73aff8dab4dba">
+        <url>https://github.com/ConnectingEurope/eInvoicing-EN16931/releases/download/validation-1.3.12/en16931-cii-1.3.12.zip</url>
+      </archive>
+      <file path="en16931-cii-1.3.12/xslt/EN16931-CII-validation.xslt" sha256="34dfa85f9d983e21cfd9d86f99319dbe8ef294956b2f6cccd2564a261f6f7390" entry="true"/>
+    </artifact>
+    <license spdx="EUPL-1.2" url="https://raw.githubusercontent.com/ConnectingEurope/eInvoicing-EN16931/9efef2fdb64b188fb6d4a1327ed6ae00ec6ff20c/LICENSE.txt"/>
+  </version>
+  <version id="1.3.13" published="2024-10-08" validFrom="2024-11-15" status="active">
+    <artifact type="xslt" syntax="ubl-invoice ubl-creditnote" order="1">
+      <archive sha256="558b27454934eef300ece60e85f389fd1b231a45256107b7a42ad849201902d8">
+        <url>https://github.com/ConnectingEurope/eInvoicing-EN16931/releases/download/validation-1.3.13/en16931-ubl-1.3.13.zip</url>
+      </archive>
+      <file path="xslt/EN16931-UBL-validation.xslt" sha256="83614427806a88ef1bead03eb276679d4da880ff2fb35f4bc0b7af6672f2b247" entry="true"/>
+    </artifact>
+    <artifact type="xslt" syntax="cii" order="1">
+      <archive sha256="0b0e40a66c3118df0fc040611540a9dd1cfa3173e20c03369115cfee7b829868">
+        <url>https://github.com/ConnectingEurope/eInvoicing-EN16931/releases/download/validation-1.3.13/en16931-cii-1.3.13.zip</url>
+      </archive>
+      <file path="xslt/EN16931-CII-validation.xslt" sha256="00dab84bac34046b7efefb3ecc07defadfc7ac60d51eca8aa5de99e31a313c26" entry="true"/>
+    </artifact>
+    <license spdx="EUPL-1.2" url="https://raw.githubusercontent.com/ConnectingEurope/eInvoicing-EN16931/7ce3772aff315588f37e38b509173f253d340e45/LICENSE.txt"/>
+  </version>
+  <version id="1.3.14.2" published="2025-06-15" validFrom="2025-05-15" status="active">
+    <artifact type="xslt" syntax="ubl-invoice ubl-creditnote" order="1">
+      <archive sha256="105c334b0b5460b94000b06f7f93edfe1828c39bb9a2fee87542f6cfbf8c3f1a">
+        <url>https://github.com/ConnectingEurope/eInvoicing-EN16931/releases/download/validation-1.3.14.2/en16931-ubl-1.3.14.2.zip</url>
+      </archive>
+      <file path="xslt/EN16931-UBL-validation.xslt" sha256="502c3d9387cf8b517cdc6bda54b7893187d2290df6800eba0738347bd4668481" entry="true"/>
+    </artifact>
+    <artifact type="xslt" syntax="cii" order="1">
+      <archive sha256="215b3d0c81e13e37a8a5758b6c8d65b4c8ffeee9cd392328812e792cb3f71a45">
+        <url>https://github.com/ConnectingEurope/eInvoicing-EN16931/releases/download/validation-1.3.14.2/en16931-cii-1.3.14.2.zip</url>
+      </archive>
+      <file path="xslt/EN16931-CII-validation.xslt" sha256="253a0b252520efa64f0775598e3c27cd9ff233e73a9c2b6f0e513d6152d6cd68" entry="true"/>
+    </artifact>
+    <license spdx="EUPL-1.2" url="https://raw.githubusercontent.com/ConnectingEurope/eInvoicing-EN16931/94b66d96c46735fee2529ad97c4841e4de77402d/LICENSE.txt"/>
+  </version>
+  <version id="1.3.15" published="2025-10-20" validFrom="2025-11-15" status="active">
+    <artifact type="xslt" syntax="ubl-invoice ubl-creditnote" order="1">
+      <archive sha256="974901a9edac022f77f500c337e0804b458d25435dd56a353cfbfb12323f5d3b">
+        <url>https://github.com/ConnectingEurope/eInvoicing-EN16931/releases/download/validation-1.3.15/en16931-ubl-1.3.15.zip</url>
+      </archive>
+      <file path="xslt/EN16931-UBL-validation.xslt" sha256="c1caf4926947a3b6da52c8247dcf9e67ba4cf5fbd562bdf0528b2b8c51af2d0d" entry="true"/>
+    </artifact>
+    <artifact type="xslt" syntax="cii" order="1">
+      <archive sha256="dd7335b711f2f492a2e1d23d81f76fae7979857fd538502465b89681263280f4">
+        <url>https://github.com/ConnectingEurope/eInvoicing-EN16931/releases/download/validation-1.3.15/en16931-cii-1.3.15.zip</url>
+      </archive>
+      <file path="xslt/EN16931-CII-validation.xslt" sha256="e55f1b01ffcbcc037dd1b9d01c52423a3f91f45a2e966e6bc8a56ea6c69188b6" entry="true"/>
+    </artifact>
+    <license spdx="EUPL-1.2" url="https://raw.githubusercontent.com/ConnectingEurope/eInvoicing-EN16931/bf3a7d8d7137bec0c90f35d0fad42e30128fa2fd/LICENSE.txt"/>
+  </version>
+  <version id="1.3.16" published="2026-04-13" validFrom="2026-05-15" status="active">
+    <artifact type="xslt" syntax="ubl-invoice ubl-creditnote" order="1">
+      <archive sha256="bafada015efbc5248bf5e05ad2191e1d9833ef96e9dd5f4bce420a747342da85">
+        <url>https://github.com/ConnectingEurope/eInvoicing-EN16931/releases/download/validation-1.3.16/en16931-ubl-1.3.16.zip</url>
+      </archive>
+      <file path="xslt/EN16931-UBL-validation.xslt" sha256="39f9d282867f1a49e7708d9e29a53da89643e1ee56f10cec1ebcf1277595fcbd" entry="true"/>
+    </artifact>
+    <artifact type="xslt" syntax="cii" order="1">
+      <archive sha256="1cd53cb8a84d38aedc82c0caede217da983a7934dd663f793a092fd66443c561">
+        <url>https://github.com/ConnectingEurope/eInvoicing-EN16931/releases/download/validation-1.3.16/en16931-cii-1.3.16.zip</url>
+      </archive>
+      <file path="xslt/EN16931-CII-validation.xslt" sha256="0b234dea2bbfee739b7761e607a992c17fab88773014ef56355b6158cfb1cc53" entry="true"/>
+    </artifact>
+    <license spdx="EUPL-1.2" url="https://raw.githubusercontent.com/ConnectingEurope/eInvoicing-EN16931/b6c9e06a59812fb1a83585da40923b3678a649ad/LICENSE.txt"/>
+  </version>
+  <version id="1.3.17" published="2026-10-12" validFrom="2026-11-15" status="active">
+    <artifact type="xslt" syntax="ubl-invoice ubl-creditnote" order="1">
+      <archive sha256="bf02a0e3f6cbe692a4a28e70be7bdcaded5612b4169b543e13d6cb4f33c29e92">
+        <url>https://github.com/ConnectingEurope/eInvoicing-EN16931/releases/download/validation-1.3.17/en16931-ubl-1.3.17.zip</url>
+      </archive>
+      <file path="xslt/EN16931-UBL-validation.xslt" sha256="fc4e6cfa8596bba0c2abd19038a98960c6ee9fc1f44566787c115efd4f4aca7c" entry="true"/>
+    </artifact>
+    <artifact type="xslt" syntax="cii" order="1">
+      <archive sha256="e5f3235824b6b38454b1d54cf3f14e01efb5b33971fbefc4e64997d0ef619e89">
+        <url>https://github.com/ConnectingEurope/eInvoicing-EN16931/releases/download/validation-1.3.17/en16931-cii-1.3.17.zip</url>
+      </archive>
+      <file path="xslt/EN16931-CII-validation.xslt" sha256="0757f07909938b1b297b8356ab7b66406c89f1b342325385d6a2def998c817f0" entry="true"/>
+    </artifact>
+    <license spdx="EUPL-1.2" url="https://raw.githubusercontent.com/ConnectingEurope/eInvoicing-EN16931/6e35e0ab8b09eb183f7d84b282e24ef95f9f5715/LICENSE.txt"/>
+  </version>
+</check>

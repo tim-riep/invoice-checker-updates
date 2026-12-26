@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Format of the release asset invoice-checker-updates.xml. -->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns="urn:riep-tech:invoice-checker:updates:1"
+           targetNamespace="urn:riep-tech:invoice-checker:updates:1"
+           elementFormDefault="qualified" version="1">
+
+  <xs:include schemaLocation="check.xsd"/>
+
+  <xs:element name="updates">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="check" type="ReleasedCheckType" maxOccurs="unbounded"/>
+        <!-- The enveloped signature. It is checked before this schema, which
+             sees the signed content without it. -->
+        <xs:any namespace="http://www.w3.org/2000/09/xmldsig#" processContents="skip" minOccurs="0"/>
+      </xs:sequence>
+      <xs:attribute name="schemaVersion" type="xs:positiveInteger" use="required"/>
+      <xs:attribute name="major" type="xs:positiveInteger" use="required"/>
+      <xs:attribute name="number" type="xs:nonNegativeInteger" use="required"/>
+      <xs:attribute name="issued" use="required">
+        <xs:simpleType>
+          <xs:restriction base="xs:dateTime">
+            <xs:pattern value="[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z"/>
+          </xs:restriction>
+        </xs:simpleType>
+      </xs:attribute>
+      <xs:attribute name="commit" use="required">
+        <xs:simpleType>
+          <xs:restriction base="xs:string">
+            <xs:pattern value="[0-9a-f]{40}"/>
+          </xs:restriction>
+        </xs:simpleType>
+      </xs:attribute>
+      <!-- The last day of maintenance. Only majors with a successor have it. -->
+      <xs:attribute name="supportedUntil" type="DateType"/>
+    </xs:complexType>
+  </xs:element>
+
+  <xs:complexType name="ReleasedCheckType">
+    <xs:complexContent>
+      <xs:extension base="CheckType">
+        <!-- Present only as a dependency: clients must not offer it. -->
+        <xs:attribute name="internal" type="xs:boolean"/>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+</xs:schema>
