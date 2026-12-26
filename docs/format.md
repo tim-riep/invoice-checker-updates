@@ -1,0 +1,123 @@
+# Format
+
+`schema/check.xsd` describes `checks/<id>/check.xml`, `schema/release.xsd` the
+release file `invoice-checker-updates.xml`. Both use the namespace
+`urn:riep-tech:invoice-checker:updates:1` and XML Schema 1.1. This page says
+what the schemas cannot.
+
+## Check
+
+- `id` is the name of the directory and never changes.
+- `minEngine` is the lowest version of the invoice-checker that can run the
+  check.
+- An `identifier` is the exact value of BT-24, with its type: `CORE`, `CIUS` or
+  `EXTENSION`. Identifiers of the check apply to all its versions, those of a
+  version are added to them.
+- Two checks may have the same identifier.
+
+## Version
+
+- `published` is the day the publisher released the version.
+- `validFrom` and `validTo` are the first and last issue date (BT-2) of the
+  invoices it applies to. `validTo` is there only if the publisher names a
+  last day.
+- `status` is `active` or `withdrawn`, the latter with a `reason`. An active
+  version cannot require a withdrawn one.
+- `requires` names one version of another check that has to run as well. It
+  always names a version, never "the latest".
+- `license` has the SPDX identifier, if there is one, and a link to the text.
+
+## Artifact
+
+- `type` is `xsd`, `sch` or `xslt`. Only what a client runs is listed: where a
+  publisher ships a Schematron and the stylesheet made from it, that is the
+  stylesheet.
+- `syntax` lists the syntaxes it applies to: `ubl-invoice`, `ubl-creditnote`,
+  `cii`.
+- `order` is the order in which the artifacts of a syntax run. It is unique
+  within a version and syntax.
+- Either `download`, a single file, or `archive` with every `file` needed from
+  it. The `file` with `entry="true"` is the one to start with. Paths are
+  relative and use `/`.
+- Several `url` have the same content; clients try them in turn.
+- Links are `https` and lead to release assets or files at a full commit, never
+  to branches, tags or source archives made by GitHub or GitLab.
+
+## Release
+
+The release file holds all checks of its major in full, and in the root
+element, all of it signed:
+
+| Attribute | Meaning |
+|---|---|
+| `schemaVersion` | version of this format |
+| `major`, `number` | the version, see [versioning.md](versioning.md) |
+| `issued` | when it was built, in UTC |
+| `commit` | the commit it was built from |
+| `supportedUntil` | last day of maintenance, only if the major has a successor |
+
+A check with `internal="true"` is there only because another one requires it.
+
+## What a client must do
+
+The words "must" and "must not" are meant strictly.
+
+### Accept a file
+
+In this order, and refuse the file if any step fails:
+
+1. Check the signature as described in [signing.md](signing.md#verification):
+   exactly one, over the root element, with a chain to the built-in root
+   certificate that was valid at `issued`, and no revoked certificate in it.
+   Then use only the content the signature covers, never the document as it was
+   read.
+2. Refuse a `schemaVersion` it does not know. A client looks at it before it
+   validates, to be able to say why.
+3. Validate the signed content against `release.xsd`.
+4. Within a major, accept only a higher `number` than the one in use. This
+   keeps an attacker from bringing back an old file.
+5. Never go back to a lower major.
+
+A new major must be used only after the platform has confirmed it. The client
+shows which checks are new and goes on with its present major until then. Being
+confirmed is a matter of the check, not of the file: an `internal` check has
+not been confirmed.
+
+The releases of a major have the tags `v<major>.<number>`. The release marked
+as latest is always of the highest major, so a client on an older one has to
+look for its own.
+
+### Choose checks
+
+1. All checks apply that are not `internal` and have the BT-24 of the invoice
+   as an identifier of the version chosen in step 2, and an artifact for its
+   syntax. There can be several.
+2. For each, the version applies that is `active`, has a `minEngine` the client
+   meets, and the latest `validFrom` that is not after the issue date (BT-2),
+   as long as `validTo` is not before it. With the same `validFrom`, the later
+   `published` decides.
+3. All that the version `requires`, and what that requires in turn, runs before
+   it, in exactly the versions named and whatever their dates.
+
+`withdrawn` versions must not be chosen for new checks. `internal` checks must
+not be offered on their own; they run only as a requirement.
+
+If no version applies, the result has to say so. It must not look like a
+passed check.
+
+### Use artifacts
+
+- Every artifact must be compared with its SHA-256 before each use: the
+  download, and for an archive every file too. Artifacts are cached by hash.
+- Archives must be unpacked with limits, and paths that lead out of the target
+  refused.
+- Artifacts are the work of others. Stylesheets must run without access to the
+  network and to files other than those listed.
+
+### Warn
+
+These do not stop a check, but must be clearly visible in its result:
+
+- `supportedUntil` has passed: the client goes on with the last state it has.
+- A revocation list is out of date or cannot be loaded: the client uses the
+  last one it has.
