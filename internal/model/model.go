@@ -14,7 +14,10 @@ const (
 	// Namespace is the namespace of check and release documents.
 	Namespace = "urn:riep-tech:invoice-checker:updates:1"
 	// SchemaVersion is the version of the format this code writes.
-	SchemaVersion = 1
+	SchemaVersion = 2
+	// SchemaVersionSyntaxes is the first format that defines the syntaxes.
+	// Majors that began before it keep their format.
+	SchemaVersionSyntaxes = 2
 	// AssetName is the name of the one asset of a release.
 	AssetName = "invoice-checker-updates.xml"
 
@@ -27,6 +30,42 @@ const (
 	Active    = "active"
 	Withdrawn = "withdrawn"
 )
+
+// Syntax says what the id of a syntax stands for: the root element of its
+// documents, and its versions.
+type Syntax struct {
+	ID        string          `xml:"id,attr"`
+	Namespace string          `xml:"namespace,attr"`
+	Root      string          `xml:"root,attr"`
+	Name      string          `xml:"name"`
+	Versions  []SyntaxVersion `xml:"version"`
+}
+
+// SyntaxVersion is a version of a syntax with the files of its official schema.
+type SyntaxVersion struct {
+	ID      string       `xml:"id,attr"`
+	Schema  []SchemaFile `xml:"schema>file"`
+	License License      `xml:"license"`
+}
+
+// SchemaFile is a file of a schema. The paths of all files together keep the
+// references between them.
+type SchemaFile struct {
+	Path   string   `xml:"path,attr"`
+	SHA256 string   `xml:"sha256,attr"`
+	Entry  bool     `xml:"entry,attr"`
+	URLs   []string `xml:"url"`
+}
+
+// Version returns the version with an id, or nil.
+func (s Syntax) Version(id string) *SyntaxVersion {
+	for i := range s.Versions {
+		if s.Versions[i].ID == id {
+			return &s.Versions[i]
+		}
+	}
+	return nil
+}
 
 // Check is one kind of check with all its versions.
 type Check struct {
@@ -111,13 +150,14 @@ type License struct {
 
 // Release is the content of a release file, without its signature.
 type Release struct {
-	SchemaVersion  int     `xml:"schemaVersion,attr"`
-	Major          int     `xml:"major,attr"`
-	Number         int     `xml:"number,attr"`
-	Issued         string  `xml:"issued,attr"`
-	Commit         string  `xml:"commit,attr"`
-	SupportedUntil string  `xml:"supportedUntil,attr"`
-	Checks         []Check `xml:"check"`
+	SchemaVersion  int      `xml:"schemaVersion,attr"`
+	Major          int      `xml:"major,attr"`
+	Number         int      `xml:"number,attr"`
+	Issued         string   `xml:"issued,attr"`
+	Commit         string   `xml:"commit,attr"`
+	SupportedUntil string   `xml:"supportedUntil,attr"`
+	Syntaxes       []Syntax `xml:"syntax"`
+	Checks         []Check  `xml:"check"`
 }
 
 // Tag is the tag of the release, such as v6.0.
@@ -150,6 +190,16 @@ func Find(checks []Check, id string) *Check {
 	return nil
 }
 
+// FindSyntax returns the syntax with an id, or nil.
+func FindSyntax(syntaxes []Syntax, id string) *Syntax {
+	for i := range syntaxes {
+		if syntaxes[i].ID == id {
+			return &syntaxes[i]
+		}
+	}
+	return nil
+}
+
 // Version returns the version with an id, or nil.
 func (c Check) Version(id string) *Version {
 	for i := range c.Versions {
@@ -158,6 +208,16 @@ func (c Check) Version(id string) *Version {
 		}
 	}
 	return nil
+}
+
+// ParseSyntaxes reads a syntaxes.xml that is valid against the schema.
+func ParseSyntaxes(doc []byte) ([]Syntax, error) {
+	var s struct {
+		XMLName  xml.Name `xml:"urn:riep-tech:invoice-checker:updates:1 syntaxes"`
+		Syntaxes []Syntax `xml:"syntax"`
+	}
+	err := decode(doc, &s)
+	return s.Syntaxes, err
 }
 
 // ParseCheck reads a check.xml that is valid against the schema.

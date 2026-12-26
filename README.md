@@ -11,6 +11,7 @@ others, only links, hashes and metadata.
 | Directory | Content |
 |---|---|
 | `checks/<id>/check.xml` | one kind of check with all its versions |
+| `syntaxes.xml` | the syntaxes of invoices: root element, versions and official schemas |
 | `schema/` | the format as XML Schema 1.1 |
 | `certs/` | signing and intermediate certificates, current and former, and revocation lists |
 | `cmd/updates` | validates, plans, builds, signs and verifies releases |
@@ -23,6 +24,13 @@ others, only links, hashes and metadata.
 |---|---|---|---|
 | `en16931` | [Validation artefacts of EN 16931](https://github.com/ConnectingEurope/eInvoicing-EN16931) | CEN/TC 434 | EUPL-1.2 |
 | `xrechnung` | [XRechnung Schematron](https://github.com/itplr-kosit/xrechnung-schematron) | KoSIT | Apache-2.0 |
+
+## Syntaxes
+
+| Syntax | Version | Schema of | Linked at |
+|---|---|---|---|
+| `ubl-invoice`, `ubl-creditnote` | 2.1 | OASIS | OASIS |
+| `cii` | D16B | UN/CEFACT | CEN/TC 434, because unece.org refuses programs |
 
 ## Verify a release
 

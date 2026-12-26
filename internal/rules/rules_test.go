@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/tim-riep/invoice-checker-updates/internal/model"
+	"github.com/tim-riep/invoice-checker-updates/internal/testkit"
 )
 
 const sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -23,8 +24,55 @@ func two() []model.Check {
 	return []model.Check{a, b}
 }
 
+func syntaxes() []model.Syntax { return []model.Syntax{testkit.Syntax("cii"), testkit.Syntax("ubl")} }
+
+func TestSyntaxes(t *testing.T) {
+	published := []model.Release{{Major: 1, Syntaxes: syntaxes()}}
+	for name, tt := range map[string]struct {
+		change func(s []model.Syntax) []model.Syntax
+		want   string // empty if it is allowed
+	}{
+		"same":       {func(s []model.Syntax) []model.Syntax { return s }, ""},
+		"url":        {func(s []model.Syntax) []model.Syntax { s[0].Versions[0].Schema[0].URLs[0] += "x"; return s }, ""},
+		"name":       {func(s []model.Syntax) []model.Syntax { s[0].Name = "x"; return s }, ""},
+		"new syntax": {func(s []model.Syntax) []model.Syntax { return append(s, testkit.Syntax("new")) }, ""},
+		"new version": {func(s []model.Syntax) []model.Syntax {
+			v := s[0].Versions[0]
+			v.ID = "2"
+			s[0].Versions = append(s[0].Versions, v)
+			return s
+		}, ""},
+
+		"undefined":       {func(s []model.Syntax) []model.Syntax { s[0].ID = "x"; return s }, "syntax cii is not defined"},
+		"deleted":         {func(s []model.Syntax) []model.Syntax { return s[:1] }, "syntax ubl: published in v1.0, must not be deleted"},
+		"deleted version": {func(s []model.Syntax) []model.Syntax { s[0].Versions[0].ID = "2"; return s }, "version 1 must not be deleted"},
+		"hash": {func(s []model.Syntax) []model.Syntax {
+			s[0].Versions[0].Schema[0].SHA256 = strings.Repeat("b", 64)
+			return s
+		}, "only URLs"},
+		"root":      {func(s []model.Syntax) []model.Syntax { s[0].Root = "x"; return s }, "root element must not change"},
+		"twice":     {func(s []model.Syntax) []model.Syntax { return append(s, s[0]) }, "defined twice"},
+		"same root": {func(s []model.Syntax) []model.Syntax { s[1].Namespace = s[0].Namespace; return s }, "same root element as cii"},
+		"version twice": {func(s []model.Syntax) []model.Syntax {
+			s[0].Versions = append(s[0].Versions, s[0].Versions[0])
+			return s
+		}, "version 1 exists twice"},
+		"no entry": {func(s []model.Syntax) []model.Syntax { s[0].Versions[0].Schema[1].Entry = false; return s }, "exactly one entry"},
+		"path":     {func(s []model.Syntax) []model.Syntax { s[0].Versions[0].Schema[0].Path = "../b.xsd"; return s }, "leaves its directory"},
+		"branch": {func(s []model.Syntax) []model.Syntax {
+			s[0].Versions[0].Schema[0].URLs[0] = "https://github.com/o/r/blob/main/a.xsd"
+			return s
+		}, "full commit"},
+	} {
+		err := Validate(tt.change(syntaxes()), two(), published)
+		if (err == nil) != (tt.want == "") || err != nil && !strings.Contains(err.Error(), tt.want) {
+			t.Errorf("%s: got %v, want %q", name, err, tt.want)
+		}
+	}
+}
+
 func TestValidate(t *testing.T) {
-	if err := Validate(two(), nil); err != nil {
+	if err := Validate(syntaxes(), two(), nil); err != nil {
 		t.Fatal(err)
 	}
 	for name, tt := range map[string]struct {
@@ -42,7 +90,7 @@ func TestValidate(t *testing.T) {
 		"dates":             {func(a, _ *model.Check) { a.Versions[0].ValidTo = "2026-01-31" }, "is before validFrom"},
 		"no identifier":     {func(a, _ *model.Check) { a.Identifiers = nil }, "no identifier"},
 		"double identifier": {func(a, _ *model.Check) { a.Versions[0].Identifiers = a.Identifiers }, "listed twice"},
-		"path":              {func(a, _ *model.Check) { a.Versions[0].Artifacts[0].Files[0].Path = "../a" }, "leaves the archive"},
+		"path":              {func(a, _ *model.Check) { a.Versions[0].Artifacts[0].Files[0].Path = "../a" }, "leaves its directory"},
 		"no entry":          {func(a, _ *model.Check) { a.Versions[0].Artifacts[0].Files[0].Entry = false }, "exactly one entry"},
 		"order": {func(a, _ *model.Check) {
 			v := &a.Versions[0]
@@ -52,14 +100,14 @@ func TestValidate(t *testing.T) {
 	} {
 		c := two()
 		tt.change(&c[0], &c[1])
-		if err := Validate(c, nil); err == nil || !strings.Contains(err.Error(), tt.want) {
+		if err := Validate(syntaxes(), c, nil); err == nil || !strings.Contains(err.Error(), tt.want) {
 			t.Errorf("%s: got %v, want %q", name, err, tt.want)
 		}
 	}
 }
 
 func TestPublishedVersionsAreFrozen(t *testing.T) {
-	published := []model.Release{{Major: 1, Checks: two()}}
+	published := []model.Release{{SchemaVersion: model.SchemaVersion, Major: 1, Checks: two()}}
 	for name, tt := range map[string]struct {
 		change func(c *model.Check, v *model.Version)
 		ok     bool
@@ -87,11 +135,11 @@ func TestPublishedVersionsAreFrozen(t *testing.T) {
 	} {
 		c := two()
 		tt.change(&c[1], &c[1].Versions[0])
-		if err := Validate(c, published); (err == nil) != tt.ok {
+		if err := Validate(syntaxes(), c, published); (err == nil) != tt.ok {
 			t.Errorf("%s: got %v", name, err)
 		}
 	}
-	if err := Validate(two()[:1], published); err != nil {
+	if err := Validate(syntaxes(), two()[:1], published); err != nil {
 		t.Errorf("a whole check may go: %v", err)
 	}
 }

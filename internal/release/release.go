@@ -26,7 +26,8 @@ type Published struct {
 
 // Input is everything a plan depends on.
 type Input struct {
-	Checks []model.Check
+	Syntaxes []model.Syntax
+	Checks   []model.Check
 	// Published holds at least the latest release of every major, and its .0
 	// where there is a later one.
 	Published []Published
@@ -55,6 +56,7 @@ func Plan(in Input) ([]Planned, error) {
 	now := in.Now.UTC().Truncate(time.Second)
 	base := model.Release{
 		SchemaVersion: model.SchemaVersion,
+		Syntaxes:      in.Syntaxes,
 		Issued:        now.Format(model.TimeLayout),
 		Commit:        in.Commit,
 	}
@@ -107,6 +109,9 @@ func Plan(in Input) ([]Planned, error) {
 		if r.Checks, err = content(in.Checks, last.Release); err != nil {
 			return nil, fmt.Errorf("major %d: %w", major, err)
 		}
+		if last.SchemaVersion < model.SchemaVersion {
+			r = inFormatOf(last.Release, r)
+		}
 		reasons := changes(last.Release, r)
 		if in.Resign {
 			reasons = append(reasons, "signed again on request")
@@ -153,8 +158,8 @@ func newHistory(in Input) (*history, error) {
 	h := &history{latest: map[int]Published{}, zero: map[int]Published{}, highest: map[int]int{}, resign: in.Resign}
 	use := func(major, number int) { h.highest[major] = max(h.highest[major], number) }
 	for _, p := range in.Published {
-		if p.SchemaVersion != model.SchemaVersion {
-			return nil, fmt.Errorf("%s has schemaVersion %d, this build knows %d", p.Tag(), p.SchemaVersion, model.SchemaVersion)
+		if !known(p.SchemaVersion) {
+			return nil, fmt.Errorf("%s has schemaVersion %d, this build knows up to %d", p.Tag(), p.SchemaVersion, model.SchemaVersion)
 		}
 		use(p.Major, p.Number)
 		if p.Number == 0 {
@@ -205,10 +210,33 @@ func (h *history) usable(p Published) error {
 	return nil
 }
 
+func known(schemaVersion int) bool {
+	return schemaVersion >= 1 && schemaVersion <= model.SchemaVersion
+}
+
+// inFormatOf turns r into the older format of last, for the clients of a major
+// that began with it. They may be older than minEngine is now, so checks they
+// have keep the one of last.
+func inFormatOf(last, r model.Release) model.Release {
+	r.SchemaVersion = last.SchemaVersion
+	if r.SchemaVersion < model.SchemaVersionSyntaxes {
+		r.Syntaxes = nil
+	}
+	for i := range r.Checks {
+		if old := last.Check(r.Checks[i].ID); old != nil {
+			r.Checks[i].MinEngine = old.MinEngine
+		}
+	}
+	return r
+}
+
 // majorReasons lists why the checks need a new major after latest. A check
 // that is only internal there does not count as known: no platform has
 // confirmed it.
 func majorReasons(checks []model.Check, latest model.Release) (reasons []string) {
+	if latest.SchemaVersion < model.SchemaVersion {
+		reasons = append(reasons, fmt.Sprintf("new format, schemaVersion %d", model.SchemaVersion))
+	}
 	for _, c := range checks {
 		if old := latest.Check(c.ID); old == nil || old.Internal {
 			reasons = append(reasons, "new check "+c.ID)
@@ -277,6 +305,9 @@ func changes(old, now model.Release) (reasons []string) {
 	if old.SupportedUntil != now.SupportedUntil {
 		reasons = append(reasons, "supported until "+now.SupportedUntil)
 	}
+	if !sameSyntaxes(old, now) {
+		reasons = append(reasons, "syntaxes changed")
+	}
 	for _, c := range now.Checks {
 		before := old.Check(c.ID)
 		if before == nil {
@@ -309,6 +340,10 @@ func changes(old, now model.Release) (reasons []string) {
 	return reasons
 }
 
+func sameSyntaxes(a, b model.Release) bool {
+	return model.SameContent(model.Release{Syntaxes: a.Syntaxes}, model.Release{Syntaxes: b.Syntaxes})
+}
+
 func sameCheck(a, b model.Check) bool {
 	return model.SameContent(model.Release{Checks: []model.Check{a}}, model.Release{Checks: []model.Check{b}})
 }
@@ -316,7 +351,7 @@ func sameCheck(a, b model.Check) bool {
 // Validate checks a release against its own rules, after the schema.
 func Validate(r model.Release) error {
 	var errs []error
-	if r.SchemaVersion != model.SchemaVersion {
+	if !known(r.SchemaVersion) {
 		errs = append(errs, fmt.Errorf("schemaVersion %d is unknown", r.SchemaVersion))
 	}
 	seen := map[string]bool{}

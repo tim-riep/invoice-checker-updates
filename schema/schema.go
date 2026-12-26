@@ -8,6 +8,11 @@ import _ "embed"
 //go:embed check.xsd
 var Check string
 
+// Syntaxes is syntaxes.xsd. It includes check.xsd.
+//
+//go:embed syntaxes.xsd
+var Syntaxes string
+
 // Release is release.xsd. It includes check.xsd.
 //
 //go:embed release.xsd

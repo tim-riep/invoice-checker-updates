@@ -16,6 +16,9 @@ var (
 	check = sync.OnceValues(func() (*engine.Schema, error) {
 		return compile(schema.Check)
 	})
+	syntaxes = sync.OnceValues(func() (*engine.Schema, error) {
+		return compile(schema.Syntaxes, schema.Check)
+	})
 	release = sync.OnceValues(func() (*engine.Schema, error) {
 		return compile(schema.Release, schema.Check)
 	})
@@ -23,6 +26,9 @@ var (
 
 // Check validates a check.xml.
 func Check(doc []byte) error { return validate(check, doc) }
+
+// Syntaxes validates a syntaxes.xml.
+func Syntaxes(doc []byte) error { return validate(syntaxes, doc) }
 
 // Release validates a release file, with or without its signature.
 func Release(doc []byte) error { return validate(release, doc) }

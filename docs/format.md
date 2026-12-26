@@ -1,9 +1,26 @@
 # Format
 
-`schema/check.xsd` describes `checks/<id>/check.xml`, `schema/release.xsd` the
-release file `invoice-checker-updates.xml`. Both use the namespace
+`schema/check.xsd` describes `checks/<id>/check.xml`, `schema/syntaxes.xsd`
+`syntaxes.xml`, and `schema/release.xsd` the release file
+`invoice-checker-updates.xml`. Both use the namespace
 `urn:riep-tech:invoice-checker:updates:1` and XML Schema 1.1. This page says
 what the schemas cannot.
+
+## Syntax
+
+`syntaxes.xml` defines what the ids in the attribute `syntax` of an artifact
+stand for. The release file starts with these definitions.
+
+- `id` is the short code, such as `ubl-invoice`. It never changes.
+- `namespace` and `root` are the root element of the documents. A client
+  recognises the syntax of an invoice by them; no two syntaxes have the same.
+- Each `version` has the official `schema`: all its files with link and hash,
+  one of them with `entry="true"`. The paths are relative to each other, so that
+  the references between the files work once they are stored that way.
+- `license` links to the licence text of the schema.
+
+No check names a version of a syntax so far: an artifact applies to the syntax
+as such. The namespaces do not tell the versions apart either.
 
 ## Check
 
@@ -32,8 +49,8 @@ what the schemas cannot.
 - `type` is `xsd`, `sch` or `xslt`. Only what a client runs is listed: where a
   publisher ships a Schematron and the stylesheet made from it, that is the
   stylesheet.
-- `syntax` lists the syntaxes it applies to: `ubl-invoice`, `ubl-creditnote`,
-  `cii`.
+- `syntax` lists the syntaxes it applies to, separated by spaces, such as
+  `ubl-invoice ubl-creditnote`. Each has a definition.
 - `order` is the order in which the artifacts of a syntax run. It is unique
   within a version and syntax.
 - Either `download`, a single file, or `archive` with every `file` needed from
@@ -45,8 +62,8 @@ what the schemas cannot.
 
 ## Release
 
-The release file holds all checks of its major in full, and in the root
-element, all of it signed:
+The release file holds the syntaxes and all checks of its major in full, and in
+the root element, all of it signed:
 
 | Attribute | Meaning |
 |---|---|
@@ -55,6 +72,10 @@ element, all of it signed:
 | `issued` | when it was built, in UTC |
 | `commit` | the commit it was built from |
 | `supportedUntil` | last day of maintenance, only if the major has a successor |
+
+`schemaVersion` 2 brought the definitions of the syntaxes. Files with
+`schemaVersion` 1 have none and know `ubl-invoice`, `ubl-creditnote` and `cii`
+only. `release.xsd` describes both.
 
 A check with `internal="true"` is there only because another one requires it.
 
@@ -108,7 +129,8 @@ passed check.
 ### Use artifacts
 
 - Every artifact must be compared with its SHA-256 before each use: the
-  download, and for an archive every file too. Artifacts are cached by hash.
+  download, and for an archive every file too. So must every file of a schema.
+  Artifacts are cached by hash.
 - Archives must be unpacked with limits, and paths that lead out of the target
   refused.
 - Artifacts are the work of others. Stylesheets must run without access to the

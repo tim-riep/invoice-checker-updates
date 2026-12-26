@@ -74,7 +74,7 @@ func TestCheck(t *testing.T) {
 	}
 	full := web{zipURL: good, licenseURL: []byte("text")}
 	run := func(w web, c model.Check) error {
-		return fetcher(w).Check(context.Background(), []model.Check{c}, io.Discard)
+		return fetcher(w).Check(context.Background(), nil, []model.Check{c}, io.Discard)
 	}
 	if err := run(full, c()); err != nil {
 		t.Fatal(err)
@@ -102,6 +102,27 @@ func TestCheck(t *testing.T) {
 		check.Versions[0].Status = model.Withdrawn
 		if err := run(tt.web, check); err != nil {
 			t.Errorf("%s: a withdrawn version was checked: %v", name, err)
+		}
+	}
+}
+
+func TestCheckSyntaxes(t *testing.T) {
+	const main, common = "https://example.com/a.xsd", "https://example.com/b.xsd"
+	syntax := model.Syntax{ID: "a", Versions: []model.SyntaxVersion{{ID: "1", License: model.License{URL: licenseURL},
+		Schema: []model.SchemaFile{
+			{Path: "a.xsd", SHA256: Hash([]byte("main")), URLs: []string{main}, Entry: true},
+			{Path: "b.xsd", SHA256: Hash([]byte("common")), URLs: []string{common}}}}}}
+	for name, tt := range map[string]struct {
+		web web
+		ok  bool
+	}{
+		"good":       {web{main: []byte("main"), common: []byte("common"), licenseURL: []byte("text")}, true},
+		"hash":       {web{main: []byte("main"), common: []byte("other"), licenseURL: []byte("text")}, false},
+		"dead link":  {web{main: []byte("main"), licenseURL: []byte("text")}, false},
+		"no licence": {web{main: []byte("main"), common: []byte("common")}, false},
+	} {
+		if err := fetcher(tt.web).Check(context.Background(), []model.Syntax{syntax}, nil, io.Discard); (err == nil) != tt.ok {
+			t.Errorf("%s: got %v", name, err)
 		}
 	}
 }
