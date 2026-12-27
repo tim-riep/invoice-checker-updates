@@ -16,11 +16,11 @@ Every syntax and every check names its `application`, for good. A check uses onl
 syntaxes and requires only checks of its own application. The ids of syntaxes
 and checks are unique across all applications.
 
-Two terms depend on the application:
+What counts as the identifier of a document depends on the application:
 
-| Application | Identifier of the document | Date that selects the version |
-|---|---|---|
-| `invoice` | BT-24 | issue date, BT-2 |
+| Application | Identifier of the document |
+|---|---|
+| `invoice` | BT-24 |
 
 ## Syntax
 
@@ -57,10 +57,10 @@ countries stand between the syntaxes and the checks.
   country, whatever its identifier. It has no name, and a country can go
   without.
 - `check` names a check of the same application in `ref`, without a version. The
-  version follows from the date, as for any other check.
+  version follows from the day of receipt, as for any other check.
 
-How a client finds the country of a document is not defined yet, so countries
-are not part of [Choose checks](#choose-checks) either.
+The platform names the country of a document, see
+[Choose checks](#choose-checks).
 
 ## Check
 
@@ -75,9 +75,9 @@ are not part of [Choose checks](#choose-checks) either.
 ## Version
 
 - `published` is the day the publisher released the version.
-- `validFrom` and `validTo` are the first and last date of the documents it
-  applies to, for invoices the issue date (BT-2). `validTo` is there only if
-  the publisher names a last day.
+- `validFrom` and `validTo` are the first and last day of receipt of the
+  documents it applies to. `validTo` is there only if the publisher names a
+  last day.
 - `status` is `active` or `withdrawn`, the latter with a `reason`. An active
   version cannot require a withdrawn one.
 - `requires` names one version of another check that has to run as well. It
@@ -157,13 +157,21 @@ look for its own.
 
 ### Choose checks
 
-1. All checks apply that are not `internal` and have the identifier of the
-   document, for invoices BT-24, as an identifier of the version chosen in step
-   2, and an artifact for its syntax. There can be several.
+The platform passes in the country of the document and the day it was received.
+Without a day of receipt, today counts. No date in the document matters, such as
+the issue date of an invoice (BT-2).
+
+1. These checks apply, as long as they are not `internal` and the version chosen
+   in step 2 has an artifact for the syntax of the document. There can be
+   several:
+   - those with the identifier of the document, for invoices BT-24, as an
+     identifier of that version;
+   - those in the usage `ALWAYS` of the country, always and whatever the
+     identifier, even if the document has none.
 2. For each, the version applies that is `active`, has a `minEngine` the client
-   meets, and the latest `validFrom` that is not after the date of the
-   document, for invoices BT-2, as long as `validTo` is not before it. With the
-   same `validFrom`, the later `published` decides.
+   meets, and the latest `validFrom` that is not after the day of receipt, as
+   long as `validTo` is not before it. With the same `validFrom`, the later
+   `published` decides.
 3. All that the version `requires`, and what that requires in turn, runs before
    it, in exactly the versions named and whatever their dates.
 
